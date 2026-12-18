@@ -52,4 +52,18 @@ Tested so far:
   - Open at 1,500 m to 40 % → 2,957 m.
   - Some setting always lands within 10 m of the target (a test checks this).
 
-Team name, colors and wording: `TEAM` in `app.py`, `theme.css`, `widget/flight.css`.
+## Airbrake materials
+Guests pick the material of the plates and spiral cam. It changes the rocket's mass, and with it speed, acceleration and altitude. Stability is assumed the same for every material.
+Plates break when the bending stress at their root, `σ = 2 × 3·q·Cd·ext² / t²`, passes the material's strength. When that happens the plates tear off: no more brake drag and a lighter rocket. The rocket wobbles (shown as unstable) and flies higher than planned.
+
+| Material | Plates + cam | Apogee, no brakes | Widest safe opening right after burnout |
+|---|---|---|---|
+| Aluminium 6061-T6 | 219 g | 3,258 m | 100 % |
+| PLA (3D printed) | 117 g | 3,281 m | 64 % |
+| Carbon fibre plate | 106 g | 3,283 m | 100 % |
+| Steel S235 sheet (1 mm) | 436 g | 3,210 m | 79 % |
+
+## Branding
+- Team name: `TEAM` in `app.py`. Colors: `theme.css`, `widget/flight.css`.
+- Sponsor band on the rocket: `BRAND` and `SLOGAN` in `app.py`.
+- Official logo file: `assets/brand_logo.png`. Use only official files you have permission to use (see `assets/README.md`).

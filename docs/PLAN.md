@@ -11,6 +11,9 @@ the flight, and see the real airbrake move at the same time.
 - [x] Arduino firmware with rate limit, 1 s safety timeout and optional arm switch. Compiles for Uno and Nano
 - [x] Stage detection from sensors (`stages.py`): liftoff, max acceleration, engine off, apogee, drogue, main, landing, plus descent rates. Shown in the app against the true events
 - [x] Metric units only in the UI
+- [x] Launcher scene from the team CAD image: rocket on the rail before launch, slides off at liftoff
+- [x] Airbrake materials (aluminium, PLA, carbon fibre, steel sheet): mass changes the flight, and plates tear off above their strength. Shown as an unstable rocket climbing higher
+- [x] Sponsor band, logo file and slogan support (`BRAND`, `SLOGAN`, `assets/brand_logo.png`)
 - [x] Docs: README, wiring, protocol, testing, demo-day checklist
 
 ## Decisions
@@ -22,6 +25,6 @@ the flight, and see the real airbrake move at the same time.
 ## Next (needs input from the team)
 - [ ] Real rocket numbers: OpenRocket `.ork` file, or mass, diameter, motor and Cd. Put them in `rocket_sim.py`.
 - [ ] Real plate size and travel, spiral cam angle (`BRAKE_SERVO_DEG`), servo model and Arduino model. Calibrate `CLOSED_DEG` / `OPEN_DEG` in the firmware.
-- [ ] Logo and colors. Macedonian text if the guests want it.
+- [ ] Official sponsor logo file + exact slogan text (and permission to use them). Team logo and colors. Macedonian text if the guests want it.
 - [ ] Bench test with the real servo, then a full rehearsal on the demo laptop and projector (see DEMO_DAY.md).
 - [ ] Optional: an "auto" mode where our controller picks the brake setting to hit the target.

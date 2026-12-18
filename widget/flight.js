@@ -46,6 +46,23 @@ function rocketShape(ctx, L, o = {}) {
     ctx.strokeStyle = "rgba(40,50,70,0.5)"; ctx.lineWidth = 0.6;
     ctx.strokeRect(-r, bodyTop, d, -bodyTop);
   }
+  if (o.brand) {                          // sponsor band on the upper body tube, read bottom-to-top
+    const top = bodyTop + d * 0.8, bot = -L * 0.5 - 10, len = bot - top, txt = o.brand.toUpperCase();
+    ctx.fillStyle = "#d1121b"; ctx.fillRect(-r, top, d, len);
+    if (o.logo && o.logo.complete && o.logo.naturalWidth) {     // official logo file, upright, top of band
+      const lw = d * 0.9, lh = Math.min(lw * o.logo.naturalHeight / o.logo.naturalWidth, len * 0.4);
+      ctx.drawImage(o.logo, -lw / 2, top + 3, lw, lh);
+      ctx.save(); ctx.translate(0, (top + lh + 6 + bot) / 2); ctx.rotate(-Math.PI / 2);
+    } else {
+      ctx.save(); ctx.translate(0, (top + bot) / 2); ctx.rotate(-Math.PI / 2);
+    }
+    let fs = Math.round(d * 0.55);
+    ctx.font = `900 ${fs}px Inter, system-ui, sans-serif`;
+    const tw = ctx.measureText(txt).width;
+    if (tw > len * 0.9) { fs = Math.floor(fs * len * 0.9 / tw); ctx.font = `900 ${fs}px Inter, system-ui, sans-serif`; }
+    ctx.fillStyle = "#ffd200"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(txt, 0, 0); ctx.restore();
+  }
   if (o.plates !== undefined) {           // airbrake bay with sliding plates (stacked like CDs)
     const py = -L * 0.5;
     ctx.fillStyle = "rgba(20,30,60,0.3)"; ctx.fillRect(-r, py - 3, d, 14);
@@ -72,7 +89,8 @@ function render({ model, el }) {
   root.className = "ab-root";
   root.innerHTML = `
     <div class="ab-top">
-      <div class="ab-phase">COUNTDOWN</div>
+      <div class="ab-left">${meta.brand_logo ? `<img class="ab-logo" src="${meta.brand_logo}">` : ""}
+        <div><div class="ab-phase">COUNTDOWN</div>${meta.slogan ? `<div class="ab-slogan"></div>` : ""}</div></div>
       <div class="ab-right"><span class="ab-badge ${meta.hw ? "live" : ""}">${meta.hw ? "● AIRBRAKE HARDWARE LIVE" : "○ SIMULATION ONLY"}</span>
       <span class="ab-speed">${speed === 1 ? "REAL TIME" : "SLOW-MO " + speed + "×"}</span><span class="ab-clock">T-3.0</span></div>
     </div>
@@ -90,12 +108,18 @@ function render({ model, el }) {
         </div>`;
   el.appendChild(root);
   const q = (s) => root.querySelector(s);
+  if (meta.slogan) q(".ab-slogan").textContent = meta.slogan;
+  const logo = meta.brand_logo ? Object.assign(new Image(), { src: meta.brand_logo }) : null;
   const chart = q(".ab-chart"), rocket = q(".ab-rocket"), overlay = q(".ab-overlay");
   const stat = {};
   root.querySelectorAll("[data-k]").forEach((e) => (stat[e.dataset.k] = e));
 
   const tMax = Math.max(base.apogee_t, brk.apogee_t) + 2;
   const zMax = Math.ceil((Math.max(base.apogee, meta.target) * 1.12) / 500) * 500;
+  const F = brk.fail;                                    // null, or {t, alt, speed, q_kpa, stress, strength}
+  const failed = (ts) => F && ts >= F.t;
+  const wobble = (ts) => failed(ts) ? 0.45 * Math.min((ts - F.t) / 0.4, 1) * Math.sin(2 * Math.PI * 1.3 * (ts - F.t)) : 0;
+  const debris = Array.from({ length: 4 }, (_, k) => [k % 2 ? 1 : -1, 0.6 + Math.random() * 0.8, Math.random() * 6]);
   const stars = Array.from({ length: 90 }, () => [Math.random(), Math.random() * 0.65, Math.random()]);
 
   function fit(c) {
@@ -154,6 +178,12 @@ function render({ model, el }) {
       ctx.font = "700 11px Inter, system-ui, sans-serif"; ctx.textAlign = "left";
       ctx.fillText(`${name} · T+${fmt(st, 1)} s · ${fmt(sample(brk, "z", st))} m`, sx + 8, sy - 6);
     }
+    if (failed(ts)) {
+      const fx = X(F.t), fy = Y(F.alt);
+      ctx.strokeStyle = "#ff3b5c"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(fx - 7, fy - 7); ctx.lineTo(fx + 7, fy + 7); ctx.moveTo(fx + 7, fy - 7); ctx.lineTo(fx - 7, fy + 7); ctx.stroke();
+      tag(ctx, fx + 12, fy + 54, `PLATES TORN OFF · ${fmt(F.stress, 1)} MPa > ${fmt(F.strength)} MPa limit`, "#ff3b5c");
+    }
     if (brk.deploy_t !== null && ts >= brk.deploy_t) {
       const dx = X(brk.deploy_t), dy = Y(sample(brk, "z", brk.deploy_t));
       ctx.setLineDash([3, 5]); ctx.strokeStyle = "rgba(255,138,61,0.6)"; ctx.lineWidth = 1;
@@ -163,7 +193,8 @@ function render({ model, el }) {
     for (const [f, col, name] of [[base, "rgba(220,228,245,0.9)", "NO AIRBRAKES"], [brk, "#ffb347", "WITH AIRBRAKES"]]) {
       if (ts >= f.apogee_t) {
         ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(f.apogee_t), Y(f.apogee), 5, 0, 7); ctx.fill();
-        tag(ctx, X(f.apogee_t) - 8, Y(f.apogee) - 14, `${name}  ${fmt(f.apogee)} m`, col, "right");
+        const close = f === brk && Math.abs(Y(brk.apogee) - Y(base.apogee)) < 24;   // labels would overlap
+        tag(ctx, X(f.apogee_t) - 8, Y(f.apogee) + (close ? 26 : -14), `${name}  ${fmt(f.apogee)} m`, col, "right");
       }
     }
     // rocket glyphs: faded ghost on the no-brake line, bright one on the braked line
@@ -176,7 +207,7 @@ function render({ model, el }) {
     const px = X(tt), py = Y(sample(f, "z", tt));
     const ang = tt > 0.05 ? Math.atan2(py - Y(sample(f, "z", t2)), px - X(t2) + 1e-6) : -Math.PI / 2;
     ctx.save(); ctx.globalAlpha = alpha; ctx.translate(px, py);
-    ctx.rotate((tt > 0.05 ? ang * 0.6 : ang) + Math.PI / 2);   // flattened heading in flight, upright on the pad
+    ctx.rotate((tt > 0.05 ? ang * 0.6 : ang) + Math.PI / 2 + (f === brk ? wobble(ts) : 0));   // flattened heading; wobbles once unstable
     rocketShape(ctx, 38, { flame: ts > 0 && ts < BURN, edge: true });
     ctx.restore();
   }
@@ -222,7 +253,7 @@ function render({ model, el }) {
     ctx.fillStyle = "#a3aab6"; ctx.save(); ctx.rotate(0.05); ctx.fillRect(7, -railH * 0.78, 3, railH * 0.78); ctx.restore();
     const rocketX = -4 - L / 30 - 3, rocketY = -10 - rise;
     ctx.save(); ctx.translate(rocketX, rocketY);
-    rocketShape(ctx, L, { flame: ts > 0 && ts < BURN, name: meta.team, plates: 0, plateCol: "#56627d" });
+    rocketShape(ctx, L, { flame: ts > 0 && ts < BURN, name: meta.team, plates: 0, plateCol: "#56627d", brand: meta.brand, logo });
     ctx.restore();
     for (const gy of [-railH * 0.93, -railH * 0.22]) {        // rail guides hugging the rocket
       ctx.fillStyle = "#b8bec9"; ctx.fillRect(rocketX - 2, gy, 16, 9);
@@ -236,7 +267,16 @@ function render({ model, el }) {
     const cx = W * 0.3, L = H * 0.82, base = H * 0.88, ext = b * (L / 15) * 0.9;
     const col = b > 0.01 ? "#ff8a3d" : "#56627d";
     ctx.save(); ctx.translate(cx, base);
-    rocketShape(ctx, L, { flame: ts > 0 && ts < BURN, name: meta.team, plates: ext, plateCol: col });
+    if (failed(ts)) { ctx.translate(0, -L * 0.5); ctx.rotate(wobble(ts) * 0.35); ctx.translate(0, L * 0.5); }
+    rocketShape(ctx, L, { flame: ts > 0 && ts < BURN, name: meta.team, plates: failed(ts) ? undefined : ext, plateCol: col, brand: meta.brand, logo });
+    if (failed(ts) && ts - F.t < 2.5) {                    // torn-off plates tumbling away
+      const dt = ts - F.t;
+      ctx.fillStyle = `rgba(255,59,92,${1 - dt / 2.5})`;
+      for (const [sgn, sp, rot] of debris) {
+        ctx.save(); ctx.translate(sgn * (L / 30 + 60 * sp * dt), -L * 0.5 + 140 * dt * dt * sp);
+        ctx.rotate(rot + dt * 9 * sgn); ctx.fillRect(-9, -3, 18, 6); ctx.restore();
+      }
+    }
     ctx.restore();
     if (b > 0.01) {          // airflow streaks off the plate edges
       const py = base - L * 0.5, r = L / 30;
@@ -250,7 +290,7 @@ function render({ model, el }) {
     const tx = W * 0.72, ty = H * 0.24, R = Math.min(W * 0.15, H * 0.1), pe = b * R * 0.75;
     const servo = b * meta.servo_deg * Math.PI / 180;
     ctx.fillStyle = col;
-    for (let k = 0; k < meta.plates; k++) {
+    for (let k = 0; k < (failed(ts) ? 0 : meta.plates); k++) {
       ctx.save(); ctx.translate(tx, ty); ctx.rotate(k * 2 * Math.PI / meta.plates);
       ctx.beginPath(); ctx.roundRect(R * 0.35, -R * 0.3, R * 0.65 + pe, R * 0.6, 4); ctx.fill(); ctx.restore();
     }
@@ -266,7 +306,9 @@ function render({ model, el }) {
     ctx.fillStyle = "rgba(200,212,235,0.85)"; ctx.font = "700 10.5px Inter, system-ui, sans-serif"; ctx.textAlign = "center";
     ctx.fillText("TOP VIEW", tx, ty - R - pe - 12);
     ctx.fillStyle = "#38e1c5"; ctx.fillText(`spiral cam ${fmt(b * meta.servo_deg)}°`, tx, ty + R + pe + 18);
-    ctx.fillStyle = col; ctx.fillText(`plates out ${fmt(b * meta.max_ext_mm)} mm`, tx, ty + R + pe + 32);
+    ctx.fillStyle = failed(ts) ? "#ff3b5c" : col;
+    ctx.fillText(failed(ts) ? "PLATES LOST" : `plates out ${fmt(b * meta.max_ext_mm)} mm`, tx, ty + R + pe + 32);
+    ctx.fillStyle = "rgba(200,212,235,0.7)"; ctx.fillText(meta.material, tx, ty + R + pe + 46);
     ctx.fillStyle = "rgba(200,212,235,0.8)"; ctx.font = "600 11px Inter, system-ui, sans-serif";
     ctx.fillText(`${meta.plates} SLIDING AIRBRAKE PLATES`, W / 2, H - 4);
   }
@@ -292,7 +334,8 @@ function render({ model, el }) {
     if (ts < 0) return ["COUNTDOWN", "#8fa3c8"];
     if (ts < 0.1) return ["IGNITION", "#ffb347"];
     if (ts < BURN) return ["BOOST · MOTOR BURNING", "#ff8a3d"];
-    if (ts >= brk.apogee_t) return ["APOGEE · DROGUE DEPLOY", "#38e1c5"];
+    if (ts >= brk.apogee_t) return [F ? "APOGEE · AIRBRAKES LOST" : "APOGEE · DROGUE DEPLOY", "#38e1c5"];
+    if (failed(ts)) return ["⚠ AIRBRAKES TORN OFF · UNSTABLE", Math.floor(ts * 4) % 2 ? "#ff3b5c" : "#ffd166"];
     if (b > 0.01) return ["AIRBRAKES DEPLOYED", "#ff4d6d"];
     return ["COAST", "#9fb6ff"];
   }
@@ -311,8 +354,11 @@ function render({ model, el }) {
     stat.v.textContent = `${fmt(v)} m/s`; stat.kmh.textContent = `${fmt(v * 3.6)} km/h`;
     stat.mach.textContent = fmt(ts > 0 ? sample(brk, "mach", te) : 0, 2);
     stat.g.textContent = `${fmt(ts > 0 && ts < brk.apogee_t ? sample(brk, "g", te) : 1, 1)} g`;
-    stat.brake.textContent = `${fmt(b * 100)} %`;
-    stat.deg.textContent = b > 0.01 ? `plates out ${fmt(b * meta.max_ext_mm)} mm` : ts > 0 && ts < BURN ? "locked until burnout" : "closed";
+    stat.brake.textContent = failed(ts) ? "FAILED" : `${fmt(b * 100)} %`;
+    stat.deg.textContent = failed(ts) ? `plates gone at ${fmt(F.speed)} m/s`
+      : b > 0.01 ? `stress ${fmt(sample(brk, "stress", te), 1)} / ${fmt(meta.strength)} MPa`
+      : ts > 0 && ts < BURN ? "locked until burnout" : "closed";
+    stat.brake.style.color = failed(ts) ? "#ff3b5c" : "";
     const pred = ts > 0 ? sample(brk, "pred", te) : null;
     stat.pred.textContent = pred === null ? "—" : `${fmt(pred)} m`;
     if (pred !== null) {
@@ -331,7 +377,10 @@ function render({ model, el }) {
         <label>APOGEE WITH AIRBRAKES</label><div class="big">${fmt(brk.apogee)} m</div>
         <div class="miss ${good ? "good" : ok ? "ok" : "bad"}">${good ? "🎯 " : ""}${fmt(Math.abs(d))} m ${d >= 0 ? "above" : "below"} the ${fmt(meta.target)} m target</div>
         <div class="cmp">Without airbrakes: <b>${fmt(base.apogee)} m</b> (${base.apogee >= meta.target ? "+" : "−"}${fmt(Math.abs(base.apogee - meta.target))} m)
-        · airbrakes took off <b>${fmt(base.apogee - brk.apogee)} m</b></div></div>`;
+        · airbrakes took off <b>${fmt(base.apogee - brk.apogee)} m</b></div>
+        ${F ? `<div class="fail">⚠ ${meta.material} plates tore off at T+${fmt(F.t, 1)} s (${fmt(F.speed)} m/s, ${fmt(F.q_kpa, 1)} kPa air pressure).
+          The rocket lost its brakes, wobbled unstable and flew higher than planned.</div>` : ""}
+        <div class="cmp">Material: <b>${meta.material}</b> · plates + cam ${fmt(brk.module_mass * 1000)} g</div></div>`;
     }
     if (!endShown || ts < tMax) raf = requestAnimationFrame(frame);
   }

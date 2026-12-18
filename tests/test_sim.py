@@ -46,3 +46,33 @@ def test_some_setting_hits_target_within_10m():
     best = min((abs(rs.simulate(float(d), f / 100)["apogee"] - rs.TARGET_APOGEE), d, f)
                for d in range(1000, 2600, 100) for f in range(10, 101, 10))
     assert best[0] < 10, best
+
+
+def test_lighter_airbrake_material_flies_higher():
+    ap = {m: rs.simulate(None, 0.0, m)["apogee"] for m in rs.MATERIALS}
+    masses = {m: rs.module_mass(m) for m in rs.MATERIALS}
+    order = sorted(rs.MATERIALS, key=masses.get)
+    assert [ap[m] for m in order] == sorted(ap.values(), reverse=True)
+
+
+def test_closed_brakes_carry_no_stress():
+    assert max(rs.simulate(None, 0.0, "PLA (3D printed)")["stress"]) == 0
+
+
+def test_weak_plates_tear_off_and_rocket_climbs_higher():
+    pla = rs.simulate(700.0, 1.0, "PLA (3D printed)")
+    alu = rs.simulate(700.0, 1.0, "Aluminium 6061-T6")
+    assert alu["fail"] is None and pla["fail"] is not None
+    f = pla["fail"]
+    assert f["stress"] > f["strength"] and f["t"] > rs.BURN
+    assert all(b == 0 for t, b in zip(pla["t"], pla["brake"]) if t > f["t"] + 0.01)
+    rs.MATERIALS["PLA unbreakable"] = dict(rs.MATERIALS["PLA (3D printed)"], strength=1e9)
+    try:
+        held = rs.simulate(700.0, 1.0, "PLA unbreakable")
+    finally:
+        del rs.MATERIALS["PLA unbreakable"]
+    assert held["fail"] is None and pla["apogee"] > held["apogee"] + 300
+
+
+def test_gentle_opening_keeps_pla_intact():
+    assert rs.simulate(1500.0, 0.4, "PLA (3D printed)")["fail"] is None

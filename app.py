@@ -16,8 +16,13 @@ def _():
     from flight_widget import FlightWidget
 
     TEAM = "Alasvers"
+    BRAND = "VMRO-DPMNE"   # sponsor band on the rocket body; "" to hide
+    SLOGAN = ""            # paste the sponsor's exact slogan text here (shown in the flight view)
+    _logo = mo.notebook_dir() / "assets" / "brand_logo.png"   # put the official logo file here
+    BRAND_LOGO = ("data:image/png;base64," + __import__("base64").b64encode(_logo.read_bytes()).decode()
+                  if _logo.exists() else "")
     COUNTDOWN = 3.0
-    return COUNTDOWN, FlightWidget, TEAM, go, link, mo, np, rs, stages
+    return BRAND, BRAND_LOGO, COUNTDOWN, FlightWidget, SLOGAN, TEAM, go, link, mo, np, rs, stages
 
 
 @app.cell(hide_code=True)
@@ -34,7 +39,7 @@ def _(TEAM, mo, rs):
 
 
 @app.cell(hide_code=True)
-def _(link, mo):
+def _(link, mo, rs):
     _ports = link.ports()
     deploy_alt = mo.ui.slider(700, 3000, step=50, value=1500, label="Open the airbrakes at (m)",
                               show_value=True, full_width=True)
@@ -45,11 +50,14 @@ def _(link, mo):
     port = mo.ui.dropdown([link.SIM_ONLY] + _ports, value=_ports[0] if _ports else link.SIM_ONLY,
                           label="Airbrake hardware")
     pilot = mo.ui.text(placeholder="e.g. Minister", label="Flight director")
+    material = mo.ui.dropdown({f"{m} · {rs.module_mass(m) * 1000:.0f} g": m for m in rs.MATERIALS},
+                              value=f"{rs.DEFAULT_MATERIAL} · {rs.module_mass(rs.DEFAULT_MATERIAL) * 1000:.0f} g",
+                              label="Airbrake material")
     launch = mo.ui.run_button(label="🚀  LAUNCH", kind="danger", full_width=True)
     mo.Html(f"""<div class="controls">{mo.hstack(
-        [mo.vstack([deploy_alt, amount], gap=1.2), mo.vstack([pilot, speed, port], gap=0.6),
+        [mo.vstack([deploy_alt, amount, material], gap=1.0), mo.vstack([pilot, speed, port], gap=0.6),
          mo.vstack([launch], justify="center")], widths=[3, 2, 1.2], gap=2)}</div>""")
-    return amount, deploy_alt, launch, pilot, port, speed
+    return amount, deploy_alt, launch, material, pilot, port, speed
 
 
 @app.cell(hide_code=True)
@@ -59,22 +67,24 @@ def _(mo):
 
 
 @app.cell(hide_code=True)
-def _(COUNTDOWN, FlightWidget, TEAM, amount, deploy_alt, launch, link, mo, pilot, port, rs, set_board,
-      speed):
+def _(BRAND, BRAND_LOGO, COUNTDOWN, FlightWidget, SLOGAN, TEAM, amount, deploy_alt, launch, link, material, mo, pilot, port, rs,
+      set_board, speed):
     if not launch.value:
         link.stop()   # controls changed after a flight: view resets, so the real plates close too
-    base = rs.simulate(None, 0.0)
+    base = rs.simulate(None, 0.0, material.value)   # same rocket, brakes kept closed
     idle = not launch.value       # before LAUNCH: rocket stands on the launch rail, nothing flies
-    brk = base if idle else rs.simulate(float(deploy_alt.value), amount.value / 100)
+    brk = base if idle else rs.simulate(float(deploy_alt.value), amount.value / 100, material.value)
     hw = link.get(port.value)
     meta = dict(target=rs.TARGET_APOGEE, team=TEAM, plates=rs.BRAKE_PLATES, max_ext_mm=rs.BRAKE_MAX_EXT * 1000,
                 servo_deg=rs.BRAKE_SERVO_DEG, burn=rs.BURN, countdown=COUNTDOWN, hw=hw is not None,
-                deploy_alt=deploy_alt.value, amount=amount.value / 100, idle=idle)
+                deploy_alt=deploy_alt.value, amount=amount.value / 100, idle=idle, brand=BRAND, brand_logo=BRAND_LOGO, slogan=SLOGAN,
+                material=material.value, strength=rs.MATERIALS[material.value]["strength"])
     view = mo.ui.anywidget(FlightWidget(base=base, brk=brk, speed=speed.value, meta=meta))
     if not idle:
         link.run_flight(hw, brk["t"], brk["brake"], speed.value, countdown=COUNTDOWN)
         set_board(lambda b: b + [dict(name=pilot.value.strip() or f"Flight {len(b) + 1}",
-                                      open_at=deploy_alt.value, opening=amount.value,
+                                      open_at=deploy_alt.value, opening=amount.value, material=material.value,
+                                      broke=brk["fail"] is not None,
                                       apogee=brk["apogee"], miss=round(brk["apogee"] - rs.TARGET_APOGEE, 1))])
     view
     return
@@ -85,6 +95,7 @@ def _(get_board, mo):
     _rows = sorted(get_board(), key=lambda r: abs(r["miss"]))
     board_view = mo.md("No flights yet.") if not _rows else mo.ui.table(
         [{"#": i + 1, "Flight director": r["name"], "Open at (m)": r["open_at"], "Opening (%)": r["opening"],
+          "Material": r["material"], "Airbrakes": "TORN OFF" if r["broke"] else "OK",
           "Apogee (m)": r["apogee"], "Miss (m)": r["miss"]} for i, r in enumerate(_rows)],
         selection=None, pagination=False)
     return (board_view,)
@@ -188,6 +199,15 @@ def _(hw_link, link, mo, port, test_btn, test_pct):
 @app.cell(hide_code=True)
 def _(mo, rs):
     _b = rs.simulate(None, 0.0)
+    _q_burn = 0.5 * rs.air_density(_b["burnout_alt"]) * _b["v"][int(rs.BURN / 0.05)] ** 2
+
+    def _row(m):
+        p = rs.MATERIALS[m]
+        safe = min(1.0, (p["strength"] / rs.plate_stress(_q_burn, 1.0, m)) ** 0.5)
+        return (f"| {m} | {rs.module_mass(m) * 1000:.0f} g | {p['t']} mm | {p['strength']} MPa | "
+                f"{rs.simulate(None, 0.0, m)['apogee']:,.0f} m | {safe * 100:.0f} % | {p['note']} |")
+
+    _mat_rows = "\n".join(_row(m) for m in rs.MATERIALS)
     params_view = mo.md(f"""
 | Rocket | | Airbrakes | |
 |---|---|---|---|
@@ -197,6 +217,13 @@ def _(mo, rs):
 | Peak speed | {max(_b['v']):.0f} m/s (Mach {max(_b['mach']):.2f}) | Full travel | {rs.BRAKE_TRAVEL_S} s |
 | Burnout | {rs.BURN} s at {_b['burnout_alt']:.0f} m | Allowed | only after burnout |
 | Apogee, no brakes | {_b['apogee']:,.0f} m at {_b['apogee_t']:.1f} s | Target | {rs.TARGET_APOGEE:,.0f} m |
+
+**Airbrake materials** (plates + spiral cam; stability assumed the same for all).
+"Safe opening" = widest opening that survives the air pressure right after burnout, the hardest moment.
+
+| Material | Plates + cam | Plate thickness | Strength | Apogee, no brakes | Safe opening after burnout | Note |
+|---|---|---|---|---|---|---|
+{_mat_rows}
 
 Edit `rocket_sim.py` to put in your own rocket (numbers from OpenRocket).
 """)

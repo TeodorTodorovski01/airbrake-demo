@@ -18,7 +18,8 @@
 2. Type the guest's name as Flight director. Let them pick **altitude** and **opening %**.
 3. Use Slow-mo 0.25× or 0.5× so they can follow the flight and watch the real plates slide out.
 4. When the result card shows, open the 🏆 Leaderboard: "you are 2nd closest today!"
-5. Good settings to suggest: open at 1,500 m to 30 % (3,019 m), or at 2,000 m to 60 % (3,034 m).
+5. For drama, let a guest pick **PLA** and open 100 % right after burnout: the plates tear off and the rocket goes unstable. Then show that aluminium survives the same setting.
+6. Good settings to suggest: open at 1,500 m to 30 % (3,019 m), or at 2,000 m to 60 % (3,034 m).
 
 ## If something breaks
 - **Don't touch the controls mid-flight.** It resets the view and pulls the plates back in.
