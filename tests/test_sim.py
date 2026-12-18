@@ -80,3 +80,12 @@ def test_gentle_opening_keeps_thin_pla_intact():
 
 def test_real_flaps_too_stiff_to_break_in_normal_pla():
     assert rs.simulate(700.0, 1.0, "PLA (3D printed)")["fail"] is None
+
+
+def test_autopilot_hits_target_with_every_material_without_breaking_flaps():
+    for m in rs.MATERIALS:
+        r = rs.simulate(None, 0.0, m, auto=True)
+        assert abs(r["apogee"] - rs.TARGET_APOGEE) < 5, (m, r["apogee"])
+        assert r["fail"] is None
+        assert max(s for s in r["stress"]) <= rs.AUTO_STRESS_MARGIN * rs.MATERIALS[m]["strength"] + 0.1
+        assert all(b == 0 for t, b in zip(r["t"], r["brake"]) if t <= rs.BURN)

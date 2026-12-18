@@ -31,6 +31,12 @@ python3 -m venv .venv && .venv/bin/pip install marimo anywidget plotly numpy pys
 | `tests/` | physics and serial-link tests (`.venv/bin/python -m pytest -q`) |
 | `docs/` | [PLAN](docs/PLAN.md), [TESTING](docs/TESTING.md), [WIRING](docs/WIRING.md), [PROTOCOL](docs/PROTOCOL.md), [DEMO_DAY](docs/DEMO_DAY.md) |
 
+## Show features
+- **МК / EN switch** (top right). All app text is in `i18n.py`; the flight view has its own strings in `widget/flight.js` (`TXT`).
+- **🤖 Autopilot switch.** The flight computer flies the flaps by itself and lands within 1 m of 3,048 m with every material, keeping the flaps below 80 % of their strength. The real servo follows it the same way.
+- **⛶ Projector mode** (button on the flight view). The page goes full screen, the hero and extra panels hide, and the flight view fills the screen. Esc leaves it.
+- **📐 Math section** in the app: every equation of the rocket model, the airbrakes, the strength check, the prediction and the autopilot. Also in [docs/MATH.md](docs/MATH.md) (EN) and [docs/MATH.mk.md](docs/MATH.mk.md) (МК), with likely questions from guests and short answers.
+
 ## How sim and servo stay in sync
 1. On LAUNCH, Python simulates two flights to apogee: one with no brakes and one with the chosen plan. Each takes about 0.3 s.
 2. The browser animates both flights with this clock: `sim time = (wall time − 3 s countdown) × speed`.

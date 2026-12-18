@@ -1,7 +1,54 @@
 // Live flight view: two trajectories drawn in (slowed) real time, rocket with moving airbrakes, readouts.
 // Clock must match link.run_flight(): sim time = (wall - countdown) * speed.
 
-const fmt = (v, d = 0) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+let LOC = "en";
+const fmt = (v, d = 0) => {       // en: 3,048.5   mk: 3.048,5 (done by hand: not every browser ships mk-MK)
+  const s = v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  return LOC === "mk" ? s.replace(/[,.]/g, (c) => (c === "," ? "." : ",")) : s;
+};
+
+const TXT = {
+  en: { realtime: "REAL TIME", slowmo: "SLOW-MO ", hwlive: "● AIRBRAKE HARDWARE LIVE", simonly: "○ SIMULATION ONLY",
+    target: "TARGET", liftoff: "LIFTOFF", engineoff: "ENGINE OFF", torn: "FLAPS TORN OFF", limit: "limit",
+    brakesAt: (p, a) => `AIRBRAKES ${p}% @ ${a} m`, autoAt: (t) => `🤖 AUTOPILOT TAKES OVER @ T+${t} s`,
+    noBrakes: "NO AIRBRAKES", withBrakes: "WITH AIRBRAKES", topView: "TOP VIEW", cam: "spiral cam", flapsLost: "FLAPS LOST",
+    flapsOut: "flaps out", flaps: "SLIDING AIRBRAKE FLAPS", onRail: "ON THE LAUNCH RAIL", ready: "READY FOR LAUNCH",
+    countdown: "COUNTDOWN", ignition: "IGNITION", boost: "BOOST · MOTOR BURNING", apLost: "APOGEE · AIRBRAKES LOST",
+    apDrogue: "APOGEE · DROGUE DEPLOY", unstable: "⚠ AIRBRAKES TORN OFF · UNSTABLE", deployed: "AIRBRAKES DEPLOYED",
+    autoFly: "🤖 AUTOPILOT FLYING THE AIRBRAKES", coast: "COAST",
+    alt: "ALTITUDE", vel: "VELOCITY", mach: "MACH", sos: "speed of sound", gf: "G-FORCE", onRocket: "on the rocket",
+    brakes: "AIRBRAKES", closed: "closed", pred: "PREDICTED APOGEE", failed: "FAILED", gone: "flaps gone at",
+    stress: "stress", locked: "locked until burnout", vsTarget: "vs target",
+    setUp: "Set the airbrakes above and press <b>LAUNCH</b>", lift: "LIFTOFF!", apWith: "APOGEE WITH AIRBRAKES",
+    missTxt: (m, above, t) => `${m} m ${above ? "above" : "below"} the ${t} m target`, without: "Without airbrakes:",
+    tookOff: "airbrakes took off",
+    failTxt: (mat, t, v, q) => `⚠ ${mat} flaps tore off at T+${t} s (${v} m/s, ${q} kPa air pressure). The rocket lost its brakes, wobbled unstable and flew higher than planned.`,
+    material: "Material:", flapsCam: "flaps + cam", autoCard: "🤖 The flight computer flew the airbrakes by itself.",
+    proj: "Projector mode (full screen)" },
+  mk: { realtime: "РЕАЛНО ВРЕМЕ", slowmo: "ЗАБАВЕНО ", hwlive: "● КОЧНИЦИТЕ СЕ ПОВРЗАНИ", simonly: "○ САМО СИМУЛАЦИЈА",
+    target: "ЦЕЛ", liftoff: "ПОЛЕТУВАЊЕ", engineoff: "МОТОРОТ ИСКЛУЧЕН", torn: "КЛАПНИТЕ СЕ ОТКИНАА", limit: "граница",
+    brakesAt: (p, a) => `КОЧНИЦИ ${p}% @ ${a} m`, autoAt: (t) => `🤖 АВТОПИЛОТОТ ПРЕЗЕМА @ T+${t} s`,
+    noBrakes: "БЕЗ КОЧНИЦИ", withBrakes: "СО КОЧНИЦИ", topView: "ПОГЛЕД ОДОЗГОРА", cam: "спирален диск", flapsLost: "КЛАПНИТЕ ИЗГУБЕНИ",
+    flapsOut: "клапни надвор", flaps: "ЛИЗГАЧКИ КЛАПНИ", onRail: "НА ЛАНСИРНАТА ШИНА", ready: "ПОДГОТВЕНА ЗА ЛАНСИРАЊЕ",
+    countdown: "ОДБРОЈУВАЊЕ", ignition: "ПАЛЕЊЕ", boost: "ЗАБРЗУВАЊЕ · МОТОРОТ ГОРИ", apLost: "АПОГЕЈ · КОЧНИЦИТЕ ИЗГУБЕНИ",
+    apDrogue: "АПОГЕЈ · ПАДОБРАН", unstable: "⚠ КЛАПНИТЕ ОТКИНАТИ · НЕСТАБИЛНА", deployed: "КОЧНИЦИТЕ ОТВОРЕНИ",
+    autoFly: "🤖 АВТОПИЛОТОТ ГИ УПРАВУВА КОЧНИЦИТЕ", coast: "ЛЕТ ПО ИНЕРЦИЈА",
+    alt: "ВИСИНА", vel: "БРЗИНА", mach: "МАХ", sos: "брзина на звукот", gf: "G-СИЛА", onRocket: "на ракетата",
+    brakes: "КОЧНИЦИ", closed: "затворени", pred: "ПРЕДВИДЕН АПОГЕЈ", failed: "ОТКАЖАА", gone: "клапните изгубени при",
+    stress: "напрегање", locked: "заклучени до гаснење на моторот", vsTarget: "од целта",
+    setUp: "Поставете ги кочниците горе и притиснете <b>ЛАНСИРАЈ</b>", lift: "ПОЛЕТУВАЊЕ!", apWith: "АПОГЕЈ СО КОЧНИЦИ",
+    missTxt: (m, above, t) => `${m} m ${above ? "над" : "под"} целта од ${t} m`, without: "Без кочници:",
+    tookOff: "кочниците одзедоа",
+    failTxt: (mat, t, v, q) => `⚠ Клапните од ${mat} се откинаа на T+${t} s (${v} m/s, ${q} kPa притисок на воздухот). Ракетата ги изгуби кочниците, стана нестабилна и полета повисоко од планираното.`,
+    material: "Материјал:", flapsCam: "клапни + диск", autoCard: "🤖 Компјутерот за лет сам ги управуваше кочниците.",
+    proj: "Режим за проектор (цел екран)" },
+};
+let tr = TXT.en;
+
+if (!window.__abProjector) {      // leaving full screen (Esc) also leaves projector mode
+  window.__abProjector = true;
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) document.body.classList.remove("ab-projector"); });
+}
 
 function sample(f, key, ts) {
   const dt = f.t[1] - f.t[0], n = f.t.length;
@@ -99,32 +146,47 @@ function rocketShape(ctx, L, o = {}) {
 function render({ model, el }) {
   const base = model.get("base"), brk = model.get("brk"), meta = model.get("meta");
   const speed = model.get("speed"), C = meta.countdown, BURN = meta.burn;
+  tr = TXT[meta.lang] || TXT.en; LOC = meta.lang === "mk" ? "mk" : "en";
   const root = document.createElement("div");
   root.className = "ab-root";
   root.innerHTML = `
     <div class="ab-top">
       <div class="ab-left">${meta.brand_logo ? `<img class="ab-logo" src="${meta.brand_logo}">` : ""}
         <div><div class="ab-phase">COUNTDOWN</div>${meta.slogan ? `<div class="ab-slogan"></div>` : ""}</div></div>
-      <div class="ab-right"><span class="ab-badge ${meta.hw ? "live" : ""}">${meta.hw ? "● AIRBRAKE HARDWARE LIVE" : "○ SIMULATION ONLY"}</span>
-      <span class="ab-speed">${speed === 1 ? "REAL TIME" : "SLOW-MO " + speed + "×"}</span><span class="ab-clock">T-3.0</span></div>
+      <div class="ab-right"><span class="ab-badge ${meta.hw ? "live" : ""}">${meta.hw ? tr.hwlive : tr.simonly}</span>
+      <span class="ab-speed">${speed === 1 ? tr.realtime : tr.slowmo + speed + "×"}</span><span class="ab-clock">T-3.0</span>
+      <button class="ab-proj" title="${tr.proj}">⛶</button></div>
     </div>
     <div class="ab-main">
       <div class="ab-chartbox"><canvas class="ab-chart"></canvas><div class="ab-overlay"></div></div>
       <div class="ab-side"><canvas class="ab-rocket"></canvas></div>
     </div>
         <div class="ab-stats">
-          <div class="ab-stat wide"><label>ALTITUDE</label><b data-k="alt">0 m</b><small data-k="km">0.00 km</small></div>
-          <div class="ab-stat"><label>VELOCITY</label><b data-k="v">0</b><small data-k="kmh">0 km/h</small></div>
-          <div class="ab-stat"><label>MACH</label><b data-k="mach">0.00</b><small>speed of sound</small></div>
-          <div class="ab-stat"><label>G-FORCE</label><b data-k="g">1.0 g</b><small>on the rocket</small></div>
-          <div class="ab-stat"><label>AIRBRAKES</label><b data-k="brake">0 %</b><small data-k="deg">closed</small></div>
-          <div class="ab-stat wide"><label>PREDICTED APOGEE</label><b data-k="pred">—</b><small data-k="miss"></small></div>
+          <div class="ab-stat wide"><label>${tr.alt}</label><b data-k="alt">0 m</b><small data-k="km">0.00 km</small></div>
+          <div class="ab-stat"><label>${tr.vel}</label><b data-k="v">0</b><small data-k="kmh">0 km/h</small></div>
+          <div class="ab-stat"><label>${tr.mach}</label><b data-k="mach">0.00</b><small>${tr.sos}</small></div>
+          <div class="ab-stat"><label>${tr.gf}</label><b data-k="g">1.0 g</b><small>${tr.onRocket}</small></div>
+          <div class="ab-stat"><label>${tr.brakes}</label><b data-k="brake">0 %</b><small data-k="deg">${tr.closed}</small></div>
+          <div class="ab-stat wide"><label>${tr.pred}</label><b data-k="pred">—</b><small data-k="miss"></small></div>
         </div>`;
   el.appendChild(root);
   const q = (s) => root.querySelector(s);
   if (meta.slogan) q(".ab-slogan").textContent = meta.slogan;
   const logo = meta.brand_logo ? Object.assign(new Image(), { src: meta.brand_logo }) : null;
   const chart = q(".ab-chart"), rocket = q(".ab-rocket"), overlay = q(".ab-overlay");
+  const kick = () => {               // the draw loop stops after the flight: run it again to fit a new size
+    root.classList.toggle("proj", document.body.classList.contains("ab-projector"));
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+  };
+  const onResize = () => setTimeout(kick, 50);
+  window.addEventListener("resize", onResize);
+  q(".ab-proj").onclick = () => {        // projector: page full screen, extras hidden, flight view fills the screen
+    const on = !document.body.classList.contains("ab-projector");
+    document.body.classList.toggle("ab-projector", on);
+    if (on) { document.documentElement.requestFullscreen?.().catch(() => {}); setTimeout(() => root.scrollIntoView({ block: "start" }), 300); }
+    else if (document.fullscreenElement) document.exitFullscreen();
+    kick();
+  };
   const stat = {};
   root.querySelectorAll("[data-k]").forEach((e) => (stat[e.dataset.k] = e));
 
@@ -168,7 +230,7 @@ function render({ model, el }) {
     ctx.setLineDash([10, 8]); ctx.strokeStyle = "#38e1c5"; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(L, Y(meta.target)); ctx.lineTo(W - R, Y(meta.target)); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = "#38e1c5"; ctx.textAlign = "left"; ctx.font = "600 12px Inter, system-ui, sans-serif";
-    ctx.fillText(`TARGET ${fmt(meta.target)} m`, L + 8, Y(meta.target) - 8);
+    ctx.fillText(`${tr.target} ${fmt(meta.target)} m`, L + 8, Y(meta.target) - 8);
 
     const path = (f, until) => {
       const n = Math.min(Math.floor(Math.max(until, 0) / (f.t[1] - f.t[0])), f.t.length - 1);
@@ -185,7 +247,7 @@ function render({ model, el }) {
       ctx.strokeStyle = grad; path(brk, Math.min(ts, brk.apogee_t)); ctx.shadowBlur = 0;
     }
     // stage markers on the flight line: liftoff, engine off
-    for (const [st, name] of [[0.05, "LIFTOFF"], [BURN, "ENGINE OFF"]]) {
+    for (const [st, name] of [[0.05, tr.liftoff], [BURN, tr.engineoff]]) {
       if (ts < st) continue;
       const sx = X(st), sy = Y(sample(brk, "z", st));
       ctx.fillStyle = "#fff3b0"; ctx.beginPath(); ctx.arc(sx, sy, 4, 0, 7); ctx.fill();
@@ -196,15 +258,15 @@ function render({ model, el }) {
       const fx = X(F.t), fy = Y(F.alt);
       ctx.strokeStyle = "#ff3b5c"; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(fx - 7, fy - 7); ctx.lineTo(fx + 7, fy + 7); ctx.moveTo(fx + 7, fy - 7); ctx.lineTo(fx - 7, fy + 7); ctx.stroke();
-      tag(ctx, fx + 12, fy + 54, `PLATES TORN OFF · ${fmt(F.stress, 1)} MPa > ${fmt(F.strength)} MPa limit`, "#ff3b5c");
+      tag(ctx, fx + 12, fy + 62, `${tr.torn} · ${fmt(F.stress, 1)} MPa > ${fmt(F.strength)} MPa ${tr.limit}`, "#ff3b5c");
     }
     if (brk.deploy_t !== null && ts >= brk.deploy_t) {
       const dx = X(brk.deploy_t), dy = Y(sample(brk, "z", brk.deploy_t));
       ctx.setLineDash([3, 5]); ctx.strokeStyle = "rgba(255,138,61,0.6)"; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(dx, Y(0)); ctx.lineTo(dx, dy); ctx.stroke(); ctx.setLineDash([]);
-      tag(ctx, dx + 10, dy + 22, `AIRBRAKES ${Math.round(meta.amount * 100)}% @ ${fmt(meta.deploy_alt)} m`, "#ff8a3d");
+      tag(ctx, dx + 10, dy + 32, (meta.auto ? tr.autoAt(fmt(brk.deploy_t, 1)) : tr.brakesAt(Math.round(meta.amount * 100), fmt(meta.deploy_alt))), "#ff8a3d");
     }
-    for (const [f, col, name] of [[base, "rgba(220,228,245,0.9)", "NO AIRBRAKES"], [brk, "#ffb347", "WITH AIRBRAKES"]]) {
+    for (const [f, col, name] of [[base, "rgba(220,228,245,0.9)", tr.noBrakes], [brk, "#ffb347", tr.withBrakes]]) {
       if (ts >= f.apogee_t) {
         ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(f.apogee_t), Y(f.apogee), 5, 0, 7); ctx.fill();
         const close = f === brk && Math.abs(Y(brk.apogee) - Y(base.apogee)) < 24;   // labels would overlap
@@ -327,13 +389,13 @@ function render({ model, el }) {
     ctx.fillStyle = "#1a1e26"; ctx.beginPath(); ctx.arc(tx, ty, R * 0.14, 0, 7); ctx.fill();      // servo hub
     ctx.fillStyle = "#38e1c5"; ctx.beginPath(); ctx.arc(tx, ty, 3, 0, 7); ctx.fill();
     ctx.fillStyle = "rgba(200,212,235,0.85)"; ctx.font = "700 10.5px Inter, system-ui, sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("TOP VIEW", tx, ty - R - pe - 12);
-    ctx.fillStyle = "#38e1c5"; ctx.fillText(`spiral cam ${fmt(b * meta.servo_deg)}°`, tx, ty + R + pe + 18);
+    ctx.fillText(tr.topView, tx, ty - R - pe - 12);
+    ctx.fillStyle = "#38e1c5"; ctx.fillText(`${tr.cam} ${fmt(b * meta.servo_deg)}°`, tx, ty + R + pe + 18);
     ctx.fillStyle = failed(ts) ? "#ff3b5c" : col;
-    ctx.fillText(failed(ts) ? "FLAPS LOST" : `flaps out ${fmt(b * meta.max_ext_mm)} mm`, tx, ty + R + pe + 32);
+    ctx.fillText(failed(ts) ? tr.flapsLost : `${tr.flapsOut} ${fmt(b * meta.max_ext_mm)} mm`, tx, ty + R + pe + 32);
     ctx.fillStyle = "rgba(200,212,235,0.7)"; ctx.fillText(meta.material, tx, ty + R + pe + 46);
     ctx.fillStyle = "rgba(200,212,235,0.8)"; ctx.font = "600 11px Inter, system-ui, sans-serif";
-    ctx.fillText(`${meta.plates} SLIDING AIRBRAKE FLAPS`, W / 2, H - 4);
+    ctx.fillText(`${meta.plates} ${tr.flaps}`, W / 2, H - 4);
   }
 
   function drawRocket(ts, b, now) {
@@ -344,7 +406,7 @@ function render({ model, el }) {
       if (drawPad(ctx, W, H, ts)) padGone = now;
       ctx.restore();
       ctx.fillStyle = "rgba(200,212,235,0.8)"; ctx.font = "600 11px Inter, system-ui, sans-serif"; ctx.textAlign = "center";
-      ctx.fillText(ts < 0 ? "ON THE LAUNCH RAIL" : "LIFTOFF", W / 2, H - 4);
+      ctx.fillText(ts < 0 ? tr.onRail : tr.liftoff, W / 2, H - 4);
       return;
     }
     ctx.save(); ctx.globalAlpha = Math.min((now - padGone) / 500, 1);     // fade in the flight view
@@ -353,14 +415,14 @@ function render({ model, el }) {
   }
 
   function phaseText(ts, b) {
-    if (meta.idle) return ["READY FOR LAUNCH", "#38e1c5"];
-    if (ts < 0) return ["COUNTDOWN", "#8fa3c8"];
-    if (ts < 0.1) return ["IGNITION", "#ffb347"];
-    if (ts < BURN) return ["BOOST · MOTOR BURNING", "#ff8a3d"];
-    if (ts >= brk.apogee_t) return [F ? "APOGEE · AIRBRAKES LOST" : "APOGEE · DROGUE DEPLOY", "#38e1c5"];
-    if (failed(ts)) return ["⚠ AIRBRAKES TORN OFF · UNSTABLE", Math.floor(ts * 4) % 2 ? "#ff3b5c" : "#ffd166"];
-    if (b > 0.01) return ["AIRBRAKES DEPLOYED", "#ff4d6d"];
-    return ["COAST", "#9fb6ff"];
+    if (meta.idle) return [tr.ready, "#38e1c5"];
+    if (ts < 0) return [tr.countdown, "#8fa3c8"];
+    if (ts < 0.1) return [tr.ignition, "#ffb347"];
+    if (ts < BURN) return [tr.boost, "#ff8a3d"];
+    if (ts >= brk.apogee_t) return [F ? tr.apLost : tr.apDrogue, "#38e1c5"];
+    if (failed(ts)) return [tr.unstable, Math.floor(ts * 4) % 2 ? "#ff3b5c" : "#ffd166"];
+    if (b > 0.01) return [meta.auto ? tr.autoFly : tr.deployed, "#ff4d6d"];
+    return [tr.coast, "#9fb6ff"];
   }
 
   let raf, endShown = false;
@@ -368,6 +430,7 @@ function render({ model, el }) {
   function frame(now) {
     const ts = meta.idle ? -C * speed : ((now - t0) / 1000 - C) * speed, te = Math.min(Math.max(ts, 0), brk.apogee_t);
     const b = ts >= brk.apogee_t ? 0 : sample(brk, "brake", te);
+    root.classList.toggle("proj", document.body.classList.contains("ab-projector"));
     drawChart(ts); drawRocket(ts, b, now);
     const [ph, pc] = phaseText(ts, b);
     const pe = q(".ab-phase"); pe.textContent = ph; pe.style.color = pc;
@@ -377,39 +440,39 @@ function render({ model, el }) {
     stat.v.textContent = `${fmt(v)} m/s`; stat.kmh.textContent = `${fmt(v * 3.6)} km/h`;
     stat.mach.textContent = fmt(ts > 0 ? sample(brk, "mach", te) : 0, 2);
     stat.g.textContent = `${fmt(ts > 0 && ts < brk.apogee_t ? sample(brk, "g", te) : 1, 1)} g`;
-    stat.brake.textContent = failed(ts) ? "FAILED" : `${fmt(b * 100)} %`;
-    stat.deg.textContent = failed(ts) ? `plates gone at ${fmt(F.speed)} m/s`
-      : b > 0.01 ? `stress ${fmt(sample(brk, "stress", te), 1)} / ${fmt(meta.strength)} MPa`
-      : ts > 0 && ts < BURN ? "locked until burnout" : "closed";
+    stat.brake.textContent = failed(ts) ? tr.failed : `${fmt(b * 100)} %`;
+    stat.deg.textContent = failed(ts) ? `${tr.gone} ${fmt(F.speed)} m/s`
+      : b > 0.01 ? `${tr.stress} ${fmt(sample(brk, "stress", te), 1)} / ${fmt(meta.strength)} MPa`
+      : ts > 0 && ts < BURN ? tr.locked : tr.closed;
     stat.brake.style.color = failed(ts) ? "#ff3b5c" : "";
     const pred = ts > 0 ? sample(brk, "pred", te) : null;
     stat.pred.textContent = pred === null ? "—" : `${fmt(pred)} m`;
     if (pred !== null) {
       const d = pred - meta.target;
-      stat.miss.textContent = `${d >= 0 ? "+" : "−"}${fmt(Math.abs(d))} m vs target`;
+      stat.miss.textContent = `${d >= 0 ? "+" : "−"}${fmt(Math.abs(d))} m ${tr.vsTarget}`;
       stat.miss.style.color = Math.abs(d) < 30 ? "#38e1c5" : Math.abs(d) < 120 ? "#ffd166" : "#ff6b81";
     }
-    if (meta.idle) overlay.innerHTML = `<div class="ab-ready">Set the airbrakes above and press <b>LAUNCH</b></div>`;
+    if (meta.idle) overlay.innerHTML = `<div class="ab-ready">${tr.setUp}</div>`;
     else if (!endShown) overlay.innerHTML = ts < 0 ? `<div class="ab-count">${Math.ceil(-ts / speed)}</div>`
-      : ts < 1.0 * speed ? `<div class="ab-count lift">LIFTOFF!</div>` : "";
+      : ts < 1.0 * speed ? `<div class="ab-count lift">${tr.lift}</div>` : "";
     if (ts > Math.max(base.apogee_t, brk.apogee_t) + 0.5 * speed && !endShown) {
       endShown = true;
       overlay.classList.add("end");
       const d = brk.apogee - meta.target, good = Math.abs(d) < 30, ok = Math.abs(d) < 120;
       overlay.innerHTML = `<div class="ab-card">
-        <label>APOGEE WITH AIRBRAKES</label><div class="big">${fmt(brk.apogee)} m</div>
-        <div class="miss ${good ? "good" : ok ? "ok" : "bad"}">${good ? "🎯 " : ""}${fmt(Math.abs(d))} m ${d >= 0 ? "above" : "below"} the ${fmt(meta.target)} m target</div>
-        <div class="cmp">Without airbrakes: <b>${fmt(base.apogee)} m</b> (${base.apogee >= meta.target ? "+" : "−"}${fmt(Math.abs(base.apogee - meta.target))} m)
-        · airbrakes took off <b>${fmt(base.apogee - brk.apogee)} m</b></div>
-        ${F ? `<div class="fail">⚠ ${meta.material} plates tore off at T+${fmt(F.t, 1)} s (${fmt(F.speed)} m/s, ${fmt(F.q_kpa, 1)} kPa air pressure).
-          The rocket lost its brakes, wobbled unstable and flew higher than planned.</div>` : ""}
-        <div class="cmp">Material: <b>${meta.material}</b> · plates + cam ${fmt(brk.module_mass * 1000)} g</div></div>`;
+        <label>${tr.apWith}</label><div class="big">${fmt(brk.apogee)} m</div>
+        <div class="miss ${good ? "good" : ok ? "ok" : "bad"}">${good ? "🎯 " : ""}${tr.missTxt(fmt(Math.abs(d)), d >= 0, fmt(meta.target))}</div>
+        <div class="cmp">${tr.without} <b>${fmt(base.apogee)} m</b> (${base.apogee >= meta.target ? "+" : "−"}${fmt(Math.abs(base.apogee - meta.target))} m)
+        · ${tr.tookOff} <b>${fmt(base.apogee - brk.apogee)} m</b></div>
+        ${F ? `<div class="fail">${tr.failTxt(meta.material, fmt(F.t, 1), fmt(F.speed), fmt(F.q_kpa, 1))}</div>` : ""}
+        ${meta.auto ? `<div class="cmp auto">${tr.autoCard}</div>` : ""}
+        <div class="cmp">${tr.material} <b>${meta.material}</b> · ${tr.flapsCam} ${fmt(brk.module_mass * 1000)} g</div></div>`;
     }
     if (!endShown || ts < tMax) raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);
   if (!meta.idle) setTimeout(() => root.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
-  return () => cancelAnimationFrame(raf);
+  return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", onResize); };
 }
 
 export default { render };

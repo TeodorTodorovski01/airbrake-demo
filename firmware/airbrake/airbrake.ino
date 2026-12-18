@@ -12,7 +12,7 @@ const int SERVO_PIN = 9;
 const int ARM_PIN = 2;                  // switch to GND = armed
 const bool REQUIRE_ARM = false;         // set true once the arm switch is wired
 const int CLOSED_DEG = 0;               // CALIBRATE: plates fully in. Do it with the cam unhooked!
-const int OPEN_DEG = 180;               // CALIBRATE: plates fully out (end of the spiral)
+const int OPEN_DEG = 100;               // CALIBRATE: flaps fully out (end of the spiral slots, 100 deg in the CAD)
 const float MAX_PCT_PER_S = 250.0;      // fastest travel: closed -> open in 0.4 s
 const unsigned long TIMEOUT_MS = 1000;
 

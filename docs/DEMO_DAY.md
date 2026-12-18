@@ -20,6 +20,8 @@
 4. When the result card shows, open the 🏆 Leaderboard: "you are 2nd closest today!"
 5. For drama, let a guest pick **PLA thin (1 mm)** and open 100 % right after burnout: the plates tear off and the rocket goes unstable. Then show that aluminium survives the same setting.
 6. Good settings to suggest: open at 1,200 m to 50 % (3,041 m), or at 1,800 m to 90 % (3,063 m).
+7. Finale: switch on **🤖 Autopilot** and launch. "This is what our flight computer does: 3,048.7 m, under 1 m off." Then open **📐 Math** if anyone asks how.
+8. On a TV or projector, press **⛶** on the flight view for projector mode; Esc leaves it.
 
 ## If something breaks
 - **Don't touch the controls mid-flight.** It resets the view and pulls the plates back in.

@@ -47,3 +47,8 @@ Last result: 4,984 bytes flash (15 %), 278 bytes RAM.
 - Countdown, boost, brakes deploying and end card all render.
 - No JavaScript errors.
 - Sensor charts send about 0.7 MB to the browser (an earlier version sent 18.8 MB, over marimo's limit).
+
+## Autopilot and languages (added 2026-12-18)
+- `test_autopilot_hits_target_with_every_material_without_breaking_flaps`: within 5 m of 3,048 m for every material, no failure, stress ≤ 80 % of strength, flaps closed until burnout.
+- `tests/test_i18n.py`: МК and EN have the same keys (Python and widget), every material and stage has a Macedonian name, number format (3,049 vs 3.049).
+- Checked by hand in headless Chrome: МК UI, autopilot flight (3,049 m), thin-PLA failure scene with 3 flaps, projector mode, math section (66 formulas rendered).

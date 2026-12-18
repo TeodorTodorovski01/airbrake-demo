@@ -147,11 +147,35 @@ def apogee_from(st, brake, extra=0.0, dt=0.02):
     return st[2]
 
 
+AUTO_PERIOD = 0.25      # s, autopilot update period
+AUTO_STRESS_MARGIN = 0.8  # autopilot never loads the flaps past 80 % of the material strength
+
+
+def autopilot(st, q, material, extra):
+    """Flight computer: smallest opening whose predicted apogee is the target, capped so the flaps
+    stay below AUTO_STRESS_MARGIN of their strength at the current dynamic pressure q."""
+    limit = AUTO_STRESS_MARGIN * MATERIALS[material]["strength"]
+    lo, cap = 0.0, 1.0
+    if plate_stress(q, 1.0, material) > limit:
+        hi = 1.0
+        for _ in range(12):
+            lo, hi = (lo, (lo + hi) / 2) if plate_stress(q, (lo + hi) / 2, material) > limit else ((lo + hi) / 2, hi)
+        cap = lo
+    if apogee_from(st, 0.0, extra, 0.05) <= TARGET_APOGEE:
+        return 0.0
+    lo, hi = 0.0, cap
+    for _ in range(7):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if apogee_from(st, mid, extra, 0.05) > TARGET_APOGEE else (lo, mid)
+    return hi
+
+
 @lru_cache(maxsize=64)
-def simulate(deploy_alt=None, amount=0.0, material=DEFAULT_MATERIAL, dt=0.005, frame_dt=0.05):
+def simulate(deploy_alt=None, amount=0.0, material=DEFAULT_MATERIAL, auto=False, dt=0.005, frame_dt=0.05):
     """Fly to apogee. Brakes open to `amount` (0..1) once above deploy_alt, only after burnout.
     If the plate stress passes the material strength, the plates tear off: no more brake drag and
     a lighter rocket, so it climbs higher than planned (the show also draws it going unstable).
+    auto=True: the flight computer ignores deploy_alt/amount and flies the brakes itself (autopilot()).
 
     Returns lists sampled every frame_dt: t, x, z, v, mach, g, brake, stress (MPa), pred (predicted
     apogee), plus apogee, apogee_t, deploy_t, burnout_alt, material, module_mass, fail (None or dict).
@@ -160,12 +184,16 @@ def simulate(deploy_alt=None, amount=0.0, material=DEFAULT_MATERIAL, dt=0.005, f
     brake, deploy_t, burnout_alt, fail = 0.0, None, None, None
     extra, strength = module_mass(material), MATERIALS[material]["strength"]
     out = {k: [] for k in ("t", "x", "z", "v", "mach", "g", "brake", "stress", "pred")}
-    k, last_pred_brake = 0, None
+    k, last_pred_brake, q, next_ctl, auto_cmd = 0, None, 0.0, 0.0, 0.0
     while True:
         t, z = st[0], st[2]
         if burnout_alt is None and t >= BURN:
             burnout_alt = z
         cmd = amount if deploy_alt is not None and t > BURN and z >= deploy_alt and not fail else 0.0
+        if auto and t > BURN and not fail:
+            if t >= next_ctl:                           # flight computer re-plans at 4 Hz
+                auto_cmd, next_ctl = autopilot(st, q, material, extra), t + AUTO_PERIOD
+            cmd = auto_cmd
         if cmd > 0 and deploy_t is None:
             deploy_t = t
         brake += max(-dt / BRAKE_TRAVEL_S, min(dt / BRAKE_TRAVEL_S, cmd - brake))

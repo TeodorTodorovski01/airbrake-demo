@@ -44,3 +44,14 @@
 .ab-stat.wide b { font-size: 30px; }
 .ab-stat small { color: var(--dim); font-size: 11.5px; }
 @media (max-width: 1000px) { .ab-main { grid-template-columns: 1fr; height: auto; } .ab-chartbox { height: 420px; } .ab-side { height: 320px; } .ab-stats { grid-template-columns: 1fr 1fr; } }
+.ab-proj { background: transparent; color: var(--dim); border: 1px solid var(--line); border-radius: 8px; font-size: 18px; line-height: 1; padding: 5px 9px; cursor: pointer; }
+.ab-proj:hover { color: var(--text); border-color: rgba(120, 150, 210, 0.5); }
+.ab-card .cmp.auto { color: #38e1c5; font-weight: 700; margin: 6px 0; }
+/* projector mode: the flight view fills the screen */
+.ab-root.proj { min-height: calc(100vh - 16px); display: flex; flex-direction: column; border-radius: 0; }
+.ab-root.proj .ab-main { flex: 1; height: auto; min-height: 0; grid-template-columns: 1fr 34%; }
+.ab-root.proj .ab-phase, .ab-root.proj .ab-clock { font-size: 34px; }
+.ab-root.proj .ab-slogan { font-size: 20px; }
+.ab-root.proj .ab-logo { height: 70px; }
+.ab-root.proj .ab-stat b { font-size: 36px; white-space: nowrap; }
+.ab-root.proj .ab-stat label, .ab-root.proj .ab-stat small { font-size: 15px; }

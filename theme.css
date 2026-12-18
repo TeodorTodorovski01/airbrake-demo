@@ -7,3 +7,7 @@ body, #root, .marimo { background: #050813 !important; }
 .controls { background: #0c1328; border: 1px solid rgba(120, 150, 210, 0.18); border-radius: 18px; padding: 18px 22px; }
 .waiting { text-align: center; padding: 70px 0; color: #8fa3c8; font-size: 20px; border: 1px dashed rgba(120, 150, 210, 0.25); border-radius: 20px; }
 .waiting b { color: #ff8a3d; }
+.lang-bar { display: flex; justify-content: flex-end; }
+/* projector mode (button ⛶ on the flight view): hide everything but the controls and the flight view */
+body.ab-projector .hero, body.ab-projector .extras, body.ab-projector .lang-bar { display: none; }
+body.ab-projector .controls { padding: 10px 18px; }

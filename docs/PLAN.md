@@ -16,6 +16,12 @@ the flight, and see the real airbrake move at the same time.
 - [x] Sponsor logo on the fins + header, slogan along the body (`SLOGAN`, `assets/brand_logo.png`)
 - [x] Docs: README, wiring, protocol, testing, demo-day checklist
 
+- [x] Macedonian / English switch (`i18n.py`, `TXT` in the widget)
+- [x] Autopilot: model-predictive controller, bisection on predicted apogee with an 80 % stress cap, re-planned at 4 Hz (`rocket_sim.autopilot`)
+- [x] Projector mode (full screen, flight view fills the screen)
+- [x] Math section in the app + docs/MATH.md, docs/MATH.mk.md
+- [x] Airbrake geometry from the team CAD (3 curved flaps, 20 mm, 100° cam); firmware OPEN_DEG set to 100
+
 ## Decisions
 - **marimo over Jupyter:** `marimo run` gives a clean app with the code hidden, with built-in reactive controls.
 - **Brake plan is set before launch.** A live mid-flight button was left out because marimo blocks the UI while a cell runs.
@@ -25,6 +31,6 @@ the flight, and see the real airbrake move at the same time.
 ## Next (needs input from the team)
 - [ ] Real rocket numbers: OpenRocket `.ork` file, or mass, diameter, motor and Cd. Put them in `rocket_sim.py`.
 - [ ] Real plate size and travel, spiral cam angle (`BRAKE_SERVO_DEG`), servo model and Arduino model. Calibrate `CLOSED_DEG` / `OPEN_DEG` in the firmware.
-- [ ] Official sponsor logo file + exact slogan text (and permission to use them). Team logo and colors. Macedonian text if the guests want it.
+- [ ] Team logo and colors. A native speaker should proofread the Macedonian text.
 - [ ] Bench test with the real servo, then a full rehearsal on the demo laptop and projector (see DEMO_DAY.md).
-- [ ] Optional: an "auto" mode where our controller picks the brake setting to hit the target.
+- [ ] Real flight computer: run the same autopilot on sensor data (Kalman filter on barometer + IMU).
