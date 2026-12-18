@@ -1,0 +1,140 @@
+"""Rocket + airbrake flight model, 2-D (x = downrange, z = altitude AGL), from ignition to apogee.
+
+Edit the constants below to match your rocket (OpenRocket gives mass, diameter and Cd).
+"""
+import math
+from bisect import bisect_right
+from functools import lru_cache
+
+import numpy as np
+
+# ---------- Rocket (defaults: 102 mm airframe on a Cesaroni M1670) ----------
+DIAM = 0.1024                    # m
+AREA = math.pi * DIAM**2 / 4
+DRY_MASS = 15.0                  # kg without motor; makes the no-brake flight overshoot the target
+# Cesaroni 6026M1670-P certification thrust curve (thrustcurve.org)
+MOTOR_T = [0, 0.055, 0.092, 0.1, 0.15, 0.2, 0.5, 1, 1.5, 2, 2.5, 2.9, 3, 3.3, 3.4, 3.9]
+MOTOR_F = [0, 100, 1500, 2000, 2200, 1800, 1950, 2034, 2000, 1900, 1760, 1700, 1650, 530, 350, 0]
+MOTOR_TOTAL, MOTOR_PROP = 5.231, 2.130   # kg
+BURN = MOTOR_T[-1]
+CD_M = [0.0, 0.5, 0.8, 0.9, 1.0, 1.1, 1.3, 2.0]      # Mach
+CD_V = [0.45, 0.45, 0.48, 0.55, 0.70, 0.72, 0.65, 0.50]
+CD_COAST_EXTRA = 0.08            # base drag once the motor stops
+
+# ---------- Airbrakes ----------
+# Plates slide straight out of the body, sideways, stacked like CDs. A spiral cam on the servo pushes them;
+# the spiral is Archimedean, so plate travel is linear in servo angle and brake % = servo % = travel %.
+BRAKE_PLATES = 4
+BRAKE_PLATE_WIDTH = 0.080        # m, plate edge facing the airflow
+BRAKE_MAX_EXT = 0.040            # m, how far each plate sticks out of the body at 100 %
+BRAKE_CD = 1.2                   # flat plate across the flow
+BRAKE_SERVO_DEG = 180.0          # servo (spiral) rotation from closed to fully out
+BRAKE_TRAVEL_S = 0.4             # s, closed -> fully out
+BRAKE_AREA = BRAKE_PLATES * BRAKE_PLATE_WIDTH * BRAKE_MAX_EXT   # exposed area grows linearly with travel
+
+# ---------- Mission / site ----------
+TARGET_APOGEE = 3048.0           # m above the pad
+ELEV, T_GROUND = 1401.0, 303.15  # Spaceport America, 30 C
+WIND = 4.0                       # m/s at 10 m AGL, blowing downrange
+RAIL_LEN, RAIL_TILT = 5.18, 4.0  # m, deg from vertical
+G = 9.80665 * (6371000 / (6371000 + ELEV)) ** 2
+P_GROUND = 101325.0 * (T_GROUND / (T_GROUND + 0.0065 * ELEV)) ** 5.25588
+RX, RZ = math.sin(math.radians(RAIL_TILT)), math.cos(math.radians(RAIL_TILT))
+
+_tg = np.arange(0, BURN + 5e-4, 1e-3)
+_fg = np.interp(_tg, MOTOR_T, MOTOR_F)
+_ig = np.concatenate([[0], np.cumsum((_fg[1:] + _fg[:-1]) / 2e3)])
+I_TOTAL = float(_ig[-1])
+
+
+_F = _fg.tolist()
+_M = (DRY_MASS + MOTOR_TOTAL - MOTOR_PROP * _ig / I_TOTAL).tolist()   # mass on a 1 ms grid
+
+
+def thrust(t):
+    return _F[int(t * 1e3)] if 0 <= t < BURN else 0.0
+
+
+def mass(t):
+    return _M[min(int(t * 1e3), len(_M) - 1)] if t > 0 else _M[0]
+
+
+def _cd(mach):
+    i = min(max(bisect_right(CD_M, mach), 1), len(CD_M) - 1)
+    f = min((mach - CD_M[i - 1]) / (CD_M[i] - CD_M[i - 1]), 1.0)
+    return CD_V[i - 1] + f * (CD_V[i] - CD_V[i - 1])
+
+
+def _step(st, brake, dt):
+    """One Euler step. st = (t, x, z, vx, vz, dx, dz); (dx, dz) = nose direction."""
+    t, x, z, vx, vz, dx, dz = st
+    T = T_GROUND - 0.0065 * z
+    rho = P_GROUND * (T / T_GROUND) ** 5.25588 / (287.05 * T)
+    mach_a = math.sqrt(401.87 * T)
+    rx, rz = vx - WIND * (max(z, 0.5) / 10) ** (1 / 7), vz
+    V = math.hypot(rx, rz)
+    F, m = thrust(t), mass(t)
+    on_rail = x * RX + z * RZ < RAIL_LEN and t < BURN
+    if not on_rail and V > 1:   # weathercock: nose turns into the airflow, 0.2 s lag
+        k = dt / 0.2
+        dx, dz = dx + (rx / V - dx) * k, dz + (rz / V - dz) * k
+        n = math.hypot(dx, dz)
+        dx, dz = dx / n, dz / n
+    cd = _cd(V / mach_a) + (0.0 if F > 0 else CD_COAST_EXTRA)
+    D = 0.5 * rho * V * V * (cd * AREA + BRAKE_CD * BRAKE_AREA * brake)
+    ux, uz = (rx / V, rz / V) if V > 1e-6 else (0.0, 0.0)
+    ax, az = (F * dx - D * ux) / m, (F * dz - D * uz) / m - G
+    if on_rail:
+        along = max(ax * RX + az * RZ, 0.0)
+        ax, az = along * RX, along * RZ
+    vx, vz = vx + ax * dt, vz + az * dt
+    g_load = math.hypot(ax, az + G) / 9.80665       # what an accelerometer reads
+    return (t + dt, x + vx * dt, z + vz * dt, vx, vz, dx, dz), V / mach_a, g_load
+
+
+def apogee_from(st, brake, dt=0.02):
+    """Apogee if the brakes stay at `brake` from state st on."""
+    while st[0] <= BURN or st[4] > 0:
+        st = _step(st, brake, dt)[0]
+    return st[2]
+
+
+@lru_cache(maxsize=64)
+def simulate(deploy_alt=None, amount=0.0, dt=0.005, frame_dt=0.05):
+    """Fly to apogee. Brakes open to `amount` (0..1) once above deploy_alt, only after burnout.
+
+    Returns lists sampled every frame_dt: t, x, z, v, mach, g, brake, pred (predicted apogee),
+    plus apogee, apogee_t, deploy_t, burnout_alt.
+    """
+    st = (0.0, 0.0, 0.0, 0.0, 0.0, RX, RZ)
+    brake, deploy_t, burnout_alt = 0.0, None, None
+    out = {k: [] for k in ("t", "x", "z", "v", "mach", "g", "brake", "pred")}
+    k, last_pred_brake = 0, None
+    while True:
+        t, z = st[0], st[2]
+        if burnout_alt is None and t >= BURN:
+            burnout_alt = z
+        cmd = amount if deploy_alt is not None and t > BURN and z >= deploy_alt else 0.0
+        if cmd > 0 and deploy_t is None:
+            deploy_t = t
+        brake += max(-dt / BRAKE_TRAVEL_S, min(dt / BRAKE_TRAVEL_S, cmd - brake))
+        nxt, mach, g = _step(st, brake, dt)
+        done = t > BURN and nxt[4] <= 0
+        if t >= k * frame_dt - 1e-9 or done:
+            k += 1
+            out["t"].append(round(t, 3))
+            out["x"].append(round(st[1], 2))
+            out["z"].append(round(z, 2))
+            out["v"].append(round(math.hypot(st[3], st[4]), 2))
+            out["mach"].append(round(mach, 3))
+            out["g"].append(round(g, 2))
+            out["brake"].append(round(brake, 3))
+            if k % 5 == 1 or brake != last_pred_brake:   # re-predict every 0.25 s or when brakes move
+                pred, last_pred_brake = round(apogee_from(st, brake), 1), brake
+            out["pred"].append(pred)
+        st = nxt
+        if done:
+            break
+    out.update(apogee=round(st[2], 1), apogee_t=round(st[0], 2), deploy_t=deploy_t,
+               burnout_alt=round(burnout_alt, 1))
+    return out

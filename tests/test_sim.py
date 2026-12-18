@@ -1,0 +1,48 @@
+import rocket_sim as rs
+
+
+def test_motor_impulse_matches_certification():
+    assert abs(rs.I_TOTAL - 6041.7) < 60
+
+
+def test_baseline_overshoots_target():
+    b = rs.simulate(None, 0.0)
+    assert rs.TARGET_APOGEE < b["apogee"] < rs.TARGET_APOGEE + 500
+    assert max(b["mach"]) < 1.0
+    assert b["deploy_t"] is None and max(b["brake"]) == 0
+
+
+def test_zero_opening_equals_baseline():
+    assert rs.simulate(1500.0, 0.0)["apogee"] == rs.simulate(None, 0.0)["apogee"]
+
+
+def test_more_brake_or_earlier_means_lower_apogee():
+    a = [rs.simulate(1500.0, f)["apogee"] for f in (0.0, 0.3, 0.6, 1.0)]
+    assert a == sorted(a, reverse=True) and len(set(a)) == 4
+    e = [rs.simulate(d, 0.5)["apogee"] for d in (800.0, 1500.0, 2500.0)]
+    assert e == sorted(e)
+
+
+def test_brakes_locked_until_burnout():
+    r = rs.simulate(100.0, 1.0)          # asked for 100 m, below burnout altitude
+    assert r["deploy_t"] > rs.BURN
+    assert all(b == 0 for t, b in zip(r["t"], r["brake"]) if t <= rs.BURN)
+
+
+def test_brake_rate_limited_by_servo_travel():
+    r = rs.simulate(1500.0, 1.0)
+    dt = r["t"][1] - r["t"][0]
+    assert max(b2 - b1 for b1, b2 in zip(r["brake"], r["brake"][1:])) <= dt / rs.BRAKE_TRAVEL_S + 1e-3
+
+
+def test_prediction_converges_to_real_apogee():
+    r = rs.simulate(1500.0, 0.6)
+    assert abs(r["pred"][-1] - r["apogee"]) < 5
+    i = next(i for i, t in enumerate(r["t"]) if t > r["deploy_t"] + 1)
+    assert abs(r["pred"][i] - r["apogee"]) < 20   # once brakes are set, prediction is honest
+
+
+def test_some_setting_hits_target_within_10m():
+    best = min((abs(rs.simulate(float(d), f / 100)["apogee"] - rs.TARGET_APOGEE), d, f)
+               for d in range(1000, 2600, 100) for f in range(10, 101, 10))
+    assert best[0] < 10, best

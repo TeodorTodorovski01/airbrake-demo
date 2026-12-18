@@ -1,0 +1,41 @@
+.ab-root {
+  --bg: #070b18; --panel: #0e1530; --line: rgba(120, 150, 210, 0.16); --text: #e6ecf8; --dim: #8fa3c8;
+  background: radial-gradient(1200px 500px at 30% -10%, #16224a 0%, var(--bg) 60%);
+  color: var(--text); border-radius: 20px; padding: 18px; font-family: Inter, system-ui, sans-serif;
+  border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+.ab-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 12px; flex-wrap: wrap; }
+.ab-phase { font-size: 26px; font-weight: 800; letter-spacing: 0.06em; transition: color 0.3s; }
+.ab-right { display: flex; gap: 14px; align-items: center; }
+.ab-clock { font: 700 26px ui-monospace, "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; min-width: 130px; text-align: right; }
+.ab-speed { color: var(--dim); font-weight: 700; font-size: 13px; letter-spacing: 0.08em; }
+.ab-badge { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); }
+.ab-badge.live { color: #38e1c5; border-color: rgba(56, 225, 197, 0.5); animation: ab-pulse 1.6s infinite; }
+@keyframes ab-pulse { 50% { box-shadow: 0 0 14px rgba(56, 225, 197, 0.45); } }
+.ab-main { display: grid; grid-template-columns: 1fr 300px; gap: 14px; height: 480px; }
+.ab-chartbox { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+.ab-chart, .ab-rocket { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ab-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.ab-overlay.end { align-items: flex-end; justify-content: flex-end; padding: 0 36px 56px 0; }
+.ab-ready { color: #8fa3c8; font-size: 22px; background: rgba(5,9,20,0.6); padding: 14px 24px; border-radius: 14px; border: 1px dashed rgba(120,150,210,0.3); }
+.ab-ready b { color: #ff8a3d; }
+.ab-count { font-size: 160px; font-weight: 900; color: #fff; text-shadow: 0 0 40px rgba(255, 138, 61, 0.8); animation: ab-pop 1s infinite; }
+.ab-count.lift { font-size: 90px; color: #ffb347; }
+@keyframes ab-pop { 0% { transform: scale(1.25); opacity: 0.2; } 30% { transform: scale(1); opacity: 1; } }
+.ab-card { background: rgba(8, 13, 30, 0.88); border: 1px solid rgba(255, 179, 71, 0.4); border-radius: 18px; padding: 26px 34px;
+  text-align: center; backdrop-filter: blur(6px); animation: ab-in 0.6s ease-out; box-shadow: 0 0 60px rgba(255, 138, 61, 0.25); }
+@keyframes ab-in { from { transform: translateY(20px); opacity: 0; } }
+.ab-card label { color: var(--dim); font-size: 13px; font-weight: 700; letter-spacing: 0.12em; }
+.ab-card .big { font-size: 64px; font-weight: 900; background: linear-gradient(90deg, #ffb347, #ff4d6d); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ab-card .miss { font-size: 20px; font-weight: 700; margin: 4px 0 10px; }
+.ab-card .good { color: #38e1c5; } .ab-card .ok { color: #ffd166; } .ab-card .bad { color: #ff6b81; }
+.ab-card .cmp { color: var(--dim); font-size: 14px; }
+.ab-card .cmp b { color: var(--text); }
+.ab-side { position: relative; min-height: 0; background: linear-gradient(180deg, rgba(14, 21, 48, 0.6), rgba(14, 21, 48, 0.2)); border-radius: 14px; border: 1px solid var(--line); overflow: hidden; }
+.ab-stats { display: grid; grid-template-columns: 1.4fr 1fr 0.8fr 0.8fr 1fr 1.4fr; gap: 10px; margin-top: 14px; }
+.ab-stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+.ab-stat label { display: block; color: var(--dim); font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em; }
+.ab-stat b { display: block; font: 800 22px ui-monospace, "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; }
+.ab-stat.wide b { font-size: 30px; }
+.ab-stat small { color: var(--dim); font-size: 11.5px; }
+@media (max-width: 1000px) { .ab-main { grid-template-columns: 1fr; height: auto; } .ab-chartbox { height: 420px; } .ab-side { height: 320px; } .ab-stats { grid-template-columns: 1fr 1fr; } }

@@ -1,0 +1,9 @@
+body, #root, .marimo { background: #050813 !important; }
+.hero { padding: 8px 8px 4px; }
+.hero .kicker { color: #ff8a3d; font-weight: 800; letter-spacing: 0.18em; font-size: 13px; }
+.hero h1 { font-size: 40px; font-weight: 900; margin: 6px 0 8px; color: #eef3fc; line-height: 1.1; }
+.hero h1 span { background: linear-gradient(90deg, #ffb347, #ff4d6d); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero p { color: #9fb0d0; font-size: 17px; max-width: 900px; }
+.controls { background: #0c1328; border: 1px solid rgba(120, 150, 210, 0.18); border-radius: 18px; padding: 18px 22px; }
+.waiting { text-align: center; padding: 70px 0; color: #8fa3c8; font-size: 20px; border: 1px dashed rgba(120, 150, 210, 0.25); border-radius: 20px; }
+.waiting b { color: #ff8a3d; }
