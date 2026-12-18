@@ -13,7 +13,7 @@ function sample(f, key, ts) {
 // Rocket drawn nose-up with its base at (0, 0): white body, long ogive nose, swept fins (team CAD model).
 // o: { flame, name, plates: px stick-out, plateCol, edge: true for thin outline at small sizes }
 function rocketShape(ctx, L, o = {}) {
-  const d = L / 15, r = d / 2, nose = L * 0.25, finR = L * 0.14, span = d * 1.25, bodyTop = -(L - nose);
+  const d = L / 15 * (o.fat || 1), r = d / 2, nose = L * 0.25, finR = L * 0.15, span = d * 1.5, bodyTop = -(L - nose);
   if (o.flame) {
     const fl = ctx.createLinearGradient(0, 0, 0, L * 0.4);
     fl.addColorStop(0, "#fff7c2"); fl.addColorStop(0.35, "#ff9a3c"); fl.addColorStop(1, "rgba(255,60,60,0)");
@@ -32,6 +32,24 @@ function rocketShape(ctx, L, o = {}) {
     ctx.lineTo(s * r, 0); ctx.closePath(); ctx.fill();
     if (o.edge) { ctx.strokeStyle = "rgba(40,50,70,0.5)"; ctx.lineWidth = 0.6; ctx.stroke(); }
   }
+  if (o.logo && o.logo.complete && o.logo.naturalWidth) {      // sponsor logo, biggest upright box inside each fin
+    const ar = o.logo.naturalWidth / o.logo.naturalHeight, m = 0.06;
+    const top = (u) => -finR * (1 - 0.68 * u), bot = (u) => u * d * 0.18;   // fin edges at fraction u of span
+    let best = null;
+    for (let u0 = m; u0 < 0.6; u0 += 0.02)
+      for (let w = span * (1 - m - u0); w > 2; w -= span * 0.02) {
+        const u1 = u0 + w / span, h = w / ar, room = bot(u0) - top(u1) - finR * 2 * m;
+        if (h <= room) { if (!best || w > best.w) best = { u0, w, h, y: (bot(u0) + top(u1) - h) / 2 }; break; }
+      }
+    if (best) {
+      ctx.save(); ctx.imageSmoothingQuality = "high";
+      for (const s of [-1, 1]) {
+        const x0 = r + best.u0 * span;
+        ctx.drawImage(o.logo, s > 0 ? x0 : -x0 - best.w, best.y, best.w, best.h);
+      }
+      ctx.restore();
+    }
+  }
   // body tube, cylinder shading
   const bg = ctx.createLinearGradient(-r, 0, r, 0);
   bg.addColorStop(0, "#8d96a6"); bg.addColorStop(0.32, "#ffffff"); bg.addColorStop(0.7, "#dce1e9"); bg.addColorStop(1, "#7f889a");
@@ -46,39 +64,35 @@ function rocketShape(ctx, L, o = {}) {
     ctx.strokeStyle = "rgba(40,50,70,0.5)"; ctx.lineWidth = 0.6;
     ctx.strokeRect(-r, bodyTop, d, -bodyTop);
   }
-  if (o.brand) {                          // sponsor band on the upper body tube, read bottom-to-top
-    const top = bodyTop + d * 0.8, bot = -L * 0.5 - 10, len = bot - top, txt = o.brand.toUpperCase();
-    ctx.fillStyle = "#d1121b"; ctx.fillRect(-r, top, d, len);
-    if (o.logo && o.logo.complete && o.logo.naturalWidth) {     // official logo file, upright, top of band
-      const lw = d * 0.9, lh = Math.min(lw * o.logo.naturalHeight / o.logo.naturalWidth, len * 0.4);
-      ctx.drawImage(o.logo, -lw / 2, top + 3, lw, lh);
-      ctx.save(); ctx.translate(0, (top + lh + 6 + bot) / 2); ctx.rotate(-Math.PI / 2);
-    } else {
-      ctx.save(); ctx.translate(0, (top + bot) / 2); ctx.rotate(-Math.PI / 2);
-    }
-    let fs = Math.round(d * 0.55);
-    ctx.font = `900 ${fs}px Inter, system-ui, sans-serif`;
-    const tw = ctx.measureText(txt).width;
-    if (tw > len * 0.9) { fs = Math.floor(fs * len * 0.9 / tw); ctx.font = `900 ${fs}px Inter, system-ui, sans-serif`; }
-    ctx.fillStyle = "#ffd200"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(txt, 0, 0); ctx.restore();
-  }
   if (o.plates !== undefined) {           // airbrake bay with sliding plates (stacked like CDs)
     const py = -L * 0.5;
-    ctx.fillStyle = "rgba(20,30,60,0.3)"; ctx.fillRect(-r, py - 3, d, 14);
-    ctx.fillStyle = o.plateCol;
-    ctx.fillRect(-r - o.plates, py, r + o.plates, 4);
-    ctx.fillRect(0, py + 6, r + o.plates, 4);
+    ctx.fillStyle = "rgba(40,48,66,0.55)"; ctx.fillRect(-r, py, d, Math.max(2, d * 0.14));   // flap slot
+    if (o.plates > 0.5) {                 // flaps lie flat and slide straight out, all at one height
+      const th = Math.max(3, d * 0.16);
+      ctx.fillStyle = o.plateCol;
+      ctx.fillRect(-r - o.plates, py - th * 0.3, o.plates + 2, th);
+      ctx.fillRect(r - 2, py - th * 0.3, o.plates + 2, th);
+      ctx.globalAlpha *= 0.55; ctx.fillRect(-r * 0.6, py - th * 0.3, r * 1.2, th); ctx.globalAlpha /= 0.55;   // front flap
+    }
   }
-  if (o.name) {
-    const top = -L * 0.5 + 24, bot = -finR - 10, len = bot - top, name = o.name.toUpperCase();
+  const bodyText = o.slogan || o.name;
+  if (bodyText) {
+    const top = bodyTop + d * 0.5, bot = -d * 0.35, len = bot - top;   // whole body tube, nose seam to tail
+    const lines = [bodyText.toUpperCase()];
     ctx.save(); ctx.translate(0, (top + bot) / 2); ctx.rotate(-Math.PI / 2);
-    let fs = Math.round(d * 0.5);
-    ctx.font = `800 ${fs}px Inter, system-ui, sans-serif`;
-    const tw = ctx.measureText(name).width;
-    if (tw > len) { fs = Math.floor(fs * len / tw); ctx.font = `800 ${fs}px Inter, system-ui, sans-serif`; }
-    ctx.fillStyle = "#1b2440"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(name, 0, 0); ctx.restore();
+    let fs = Math.round(d * 0.66);
+    const setFont = () => (ctx.font = `900 ${fs}px Inter, system-ui, sans-serif`);
+    setFont();
+    const tw = Math.max(...lines.map((l) => ctx.measureText(l).width));
+    if (tw > len * 0.96) { fs = Math.floor(fs * len * 0.96 / tw); setFont(); }
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+    lines.forEach((l, k) => {
+      const y = (k - (lines.length - 1) / 2) * fs * 1.05;
+      if (o.slogan) { ctx.strokeStyle = "#000"; ctx.lineWidth = Math.max(1, fs * 0.14); ctx.strokeText(l, 0, y); ctx.fillStyle = "#e3001b"; }
+      else ctx.fillStyle = "#1b2440";
+      ctx.fillText(l, 0, y);
+    });
+    ctx.restore();
   }
 }
 
@@ -246,14 +260,14 @@ function render({ model, el }) {
       ctx.beginPath(); ctx.arc(fx - 30 + sx * rx * 0.9 * g, fy - 6 - sy * 26 * g, 10 + 22 * g, 0, 7); ctx.fill();
     }
     // rail + brace, tilted 6 deg, rocket rides along it
-    const railH = H * 0.66, L = H * 0.72, rise = Math.max(0, sample(brk, "z", Math.max(ts, 0))) * (H / 45);
+    const railH = H * 0.66, L = H * 0.78, rise = Math.max(0, sample(brk, "z", Math.max(ts, 0))) * (H / 45);
     ctx.save(); ctx.translate(fx, fy); ctx.rotate(tilt);
     const rg = ctx.createLinearGradient(-4, 0, 4, 0); rg.addColorStop(0, "#c9ced8"); rg.addColorStop(1, "#7d8594");
     ctx.fillStyle = rg; ctx.fillRect(-4, -railH, 8, railH);
     ctx.fillStyle = "#a3aab6"; ctx.save(); ctx.rotate(0.05); ctx.fillRect(7, -railH * 0.78, 3, railH * 0.78); ctx.restore();
-    const rocketX = -4 - L / 30 - 3, rocketY = -10 - rise;
+    const rocketX = -4 - L / 30 * 1.35 - 3, rocketY = -10 - rise;
     ctx.save(); ctx.translate(rocketX, rocketY);
-    rocketShape(ctx, L, { flame: ts > 0 && ts < BURN, name: meta.team, plates: 0, plateCol: "#56627d", brand: meta.brand, logo });
+    rocketShape(ctx, L, { flame: ts > 0 && ts < BURN, name: meta.team, plates: 0, plateCol: "#56627d", logo, slogan: meta.slogan, fat: 1.35 });
     ctx.restore();
     for (const gy of [-railH * 0.93, -railH * 0.22]) {        // rail guides hugging the rocket
       ctx.fillStyle = "#b8bec9"; ctx.fillRect(rocketX - 2, gy, 16, 9);
@@ -264,11 +278,11 @@ function render({ model, el }) {
   }
 
   function drawFlight(ctx, W, H, ts, b) {
-    const cx = W * 0.3, L = H * 0.82, base = H * 0.88, ext = b * (L / 15) * 0.9;
+    const cx = W * 0.3, L = H * 0.82, base = H * 0.88, ext = b * (L / 15) * 1.2;
     const col = b > 0.01 ? "#ff8a3d" : "#56627d";
     ctx.save(); ctx.translate(cx, base);
     if (failed(ts)) { ctx.translate(0, -L * 0.5); ctx.rotate(wobble(ts) * 0.35); ctx.translate(0, L * 0.5); }
-    rocketShape(ctx, L, { flame: ts > 0 && ts < BURN, name: meta.team, plates: failed(ts) ? undefined : ext, plateCol: col, brand: meta.brand, logo });
+    rocketShape(ctx, L, { flame: ts > 0 && ts < BURN, name: meta.team, plates: failed(ts) ? undefined : ext, plateCol: col, logo, slogan: meta.slogan, fat: 1.35 });
     if (failed(ts) && ts - F.t < 2.5) {                    // torn-off plates tumbling away
       const dt = ts - F.t;
       ctx.fillStyle = `rgba(255,59,92,${1 - dt / 2.5})`;
@@ -279,38 +293,47 @@ function render({ model, el }) {
     }
     ctx.restore();
     if (b > 0.01) {          // airflow streaks off the plate edges
-      const py = base - L * 0.5, r = L / 30;
+      const py = base - L * 0.5, r = L / 30 * 1.35;
       ctx.strokeStyle = "rgba(255,180,120,0.4)"; ctx.lineWidth = 1.5;
       for (let k = 0; k < 3; k++) for (const s of [-1, 1]) {
         const y0 = py + 10 + k * 9 + ((ts * 60) % 9), x = cx + s * (r + ext + 4);
         ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x + s * 8, y0 + 16); ctx.stroke();
       }
     }
-    // top view: plates slide out radially, pushed by a spiral cam on the servo
-    const tx = W * 0.72, ty = H * 0.24, R = Math.min(W * 0.15, H * 0.1), pe = b * R * 0.75;
-    const servo = b * meta.servo_deg * Math.PI / 180;
-    ctx.fillStyle = col;
-    for (let k = 0; k < (failed(ts) ? 0 : meta.plates); k++) {
-      ctx.save(); ctx.translate(tx, ty); ctx.rotate(k * 2 * Math.PI / meta.plates);
-      ctx.beginPath(); ctx.roundRect(R * 0.35, -R * 0.3, R * 0.65 + pe, R * 0.6, 4); ctx.fill(); ctx.restore();
+    // top view (from the CAD): tube ring, cam plate with 3 spiral slots, pins driving 3 curved flaps out
+    const tx = W * 0.72, ty = H * 0.24, R = Math.min(W * 0.15, H * 0.1), pe = failed(ts) ? 0 : b * R * 0.4;
+    const cam = b * meta.servo_deg * Math.PI / 180, n = meta.plates, arc = Math.PI / 2;
+    ctx.fillStyle = "#3b414d"; ctx.beginPath(); ctx.arc(tx, ty, R * 0.9, 0, 7); ctx.fill();        // cam plate
+    ctx.strokeStyle = "#1a1e26"; ctx.lineWidth = Math.max(3, R * 0.09); ctx.lineCap = "round";
+    for (let k = 0; k < n; k++) {                          // spiral slots turn with the cam
+      ctx.beginPath();
+      for (let u = 0; u <= 1.001; u += 0.05) {
+        const a = k * 2 * Math.PI / n + cam + u * 1.9, rr = R * (0.28 + 0.42 * u);
+        ctx.lineTo(tx + rr * Math.cos(a), ty + rr * Math.sin(a));
+      }
+      ctx.stroke();
     }
-    ctx.strokeStyle = "#c9d3e8"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(tx, ty, R, 0, 2 * Math.PI); ctx.stroke();
-    ctx.strokeStyle = "#38e1c5"; ctx.beginPath();
-    for (let a = 0; a <= 4 * Math.PI; a += 0.1) {
-      const rr = R * 0.06 + R * 0.26 * a / (4 * Math.PI);
-      ctx.lineTo(tx + rr * Math.cos(a + servo), ty + rr * Math.sin(a + servo));
+    ctx.lineCap = "butt";
+    for (let k = 0; k < (failed(ts) ? 0 : n); k++) {     // curved flaps (ring sectors) + their pins
+      const mid = k * 2 * Math.PI / n - Math.PI / 2;
+      ctx.fillStyle = col; ctx.beginPath();
+      ctx.arc(tx, ty, R + pe, mid - arc / 2, mid + arc / 2);
+      ctx.arc(tx, ty, R * 0.72 + pe, mid + arc / 2, mid - arc / 2, true); ctx.closePath(); ctx.fill();
+      const pr = R * 0.7 * (0.55 + 0.45 * b);
+      ctx.fillStyle = "#e9eef8"; ctx.beginPath(); ctx.arc(tx + pr * Math.cos(mid), ty + pr * Math.sin(mid), Math.max(2, R * 0.06), 0, 7); ctx.fill();
     }
-    ctx.stroke();
-    ctx.fillStyle = "#38e1c5"; ctx.beginPath(); ctx.arc(tx, ty, 3, 0, 2 * Math.PI); ctx.fill();
+    ctx.strokeStyle = "#c9d3e8"; ctx.lineWidth = Math.max(2, R * 0.07);                   // tube wall
+    ctx.beginPath(); ctx.arc(tx, ty, R, 0, 7); ctx.stroke();
+    ctx.fillStyle = "#1a1e26"; ctx.beginPath(); ctx.arc(tx, ty, R * 0.14, 0, 7); ctx.fill();      // servo hub
+    ctx.fillStyle = "#38e1c5"; ctx.beginPath(); ctx.arc(tx, ty, 3, 0, 7); ctx.fill();
     ctx.fillStyle = "rgba(200,212,235,0.85)"; ctx.font = "700 10.5px Inter, system-ui, sans-serif"; ctx.textAlign = "center";
     ctx.fillText("TOP VIEW", tx, ty - R - pe - 12);
     ctx.fillStyle = "#38e1c5"; ctx.fillText(`spiral cam ${fmt(b * meta.servo_deg)}°`, tx, ty + R + pe + 18);
     ctx.fillStyle = failed(ts) ? "#ff3b5c" : col;
-    ctx.fillText(failed(ts) ? "PLATES LOST" : `plates out ${fmt(b * meta.max_ext_mm)} mm`, tx, ty + R + pe + 32);
+    ctx.fillText(failed(ts) ? "FLAPS LOST" : `flaps out ${fmt(b * meta.max_ext_mm)} mm`, tx, ty + R + pe + 32);
     ctx.fillStyle = "rgba(200,212,235,0.7)"; ctx.fillText(meta.material, tx, ty + R + pe + 46);
     ctx.fillStyle = "rgba(200,212,235,0.8)"; ctx.font = "600 11px Inter, system-ui, sans-serif";
-    ctx.fillText(`${meta.plates} SLIDING AIRBRAKE PLATES`, W / 2, H - 4);
+    ctx.fillText(`${meta.plates} SLIDING AIRBRAKE FLAPS`, W / 2, H - 4);
   }
 
   function drawRocket(ts, b, now) {

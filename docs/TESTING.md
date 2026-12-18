@@ -19,8 +19,8 @@
 `tests/test_sim.py` also checks materials:
 - Lighter plates fly higher.
 - Closed brakes carry no stress.
-- PLA opened 100 % right after burnout tears off while aluminium holds; after that the brakes stay at 0 and the rocket ends >300 m higher than if the plates had held.
-- PLA opened gently (1,500 m, 40 %) survives.
+- Thin PLA (1 mm) opened 100 % right after burnout tears off while aluminium holds; after that the brakes stay at 0 and the rocket ends >100 m higher than if the flaps had held. Normal 2.5 mm PLA holds.
+- Thin PLA opened gently (1,500 m, 40 %) survives.
 
 `tests/test_stages.py` checks that stage detection on the reference flight lands within 0.05 s of the true events (engine off within 0.2 s, apogee within 1 s), and that pad data finds no liftoff.
 

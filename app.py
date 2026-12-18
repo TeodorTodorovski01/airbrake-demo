@@ -16,13 +16,12 @@ def _():
     from flight_widget import FlightWidget
 
     TEAM = "Alasvers"
-    BRAND = "VMRO-DPMNE"   # sponsor band on the rocket body; "" to hide
-    SLOGAN = ""            # paste the sponsor's exact slogan text here (shown in the flight view)
+    SLOGAN = "Македонија повторно твоја"   # sponsor slogan: on the rocket body and in the flight view
     _logo = mo.notebook_dir() / "assets" / "brand_logo.png"   # put the official logo file here
     BRAND_LOGO = ("data:image/png;base64," + __import__("base64").b64encode(_logo.read_bytes()).decode()
                   if _logo.exists() else "")
     COUNTDOWN = 3.0
-    return BRAND, BRAND_LOGO, COUNTDOWN, FlightWidget, SLOGAN, TEAM, go, link, mo, np, rs, stages
+    return BRAND_LOGO, COUNTDOWN, FlightWidget, SLOGAN, TEAM, go, link, mo, np, rs, stages
 
 
 @app.cell(hide_code=True)
@@ -67,7 +66,7 @@ def _(mo):
 
 
 @app.cell(hide_code=True)
-def _(BRAND, BRAND_LOGO, COUNTDOWN, FlightWidget, SLOGAN, TEAM, amount, deploy_alt, launch, link, material, mo, pilot, port, rs,
+def _(BRAND_LOGO, COUNTDOWN, FlightWidget, SLOGAN, TEAM, amount, deploy_alt, launch, link, material, mo, pilot, port, rs,
       set_board, speed):
     if not launch.value:
         link.stop()   # controls changed after a flight: view resets, so the real plates close too
@@ -77,7 +76,7 @@ def _(BRAND, BRAND_LOGO, COUNTDOWN, FlightWidget, SLOGAN, TEAM, amount, deploy_a
     hw = link.get(port.value)
     meta = dict(target=rs.TARGET_APOGEE, team=TEAM, plates=rs.BRAKE_PLATES, max_ext_mm=rs.BRAKE_MAX_EXT * 1000,
                 servo_deg=rs.BRAKE_SERVO_DEG, burn=rs.BURN, countdown=COUNTDOWN, hw=hw is not None,
-                deploy_alt=deploy_alt.value, amount=amount.value / 100, idle=idle, brand=BRAND, brand_logo=BRAND_LOGO, slogan=SLOGAN,
+                deploy_alt=deploy_alt.value, amount=amount.value / 100, idle=idle, brand_logo=BRAND_LOGO, slogan=SLOGAN,
                 material=material.value, strength=rs.MATERIALS[material.value]["strength"])
     view = mo.ui.anywidget(FlightWidget(base=base, brk=brk, speed=speed.value, meta=meta))
     if not idle:

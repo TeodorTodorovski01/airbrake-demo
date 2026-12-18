@@ -21,16 +21,26 @@ CD_M = [0.0, 0.5, 0.8, 0.9, 1.0, 1.1, 1.3, 2.0]      # Mach
 CD_V = [0.45, 0.45, 0.48, 0.55, 0.70, 0.72, 0.65, 0.50]
 CD_COAST_EXTRA = 0.08            # base drag once the motor stops
 
-# ---------- Airbrakes ----------
-# Plates slide straight out of the body, sideways, stacked like CDs. A spiral cam on the servo pushes them;
-# the spiral is Archimedean, so plate travel is linear in servo angle and brake % = servo % = travel %.
-BRAKE_PLATES = 4
-BRAKE_PLATE_WIDTH = 0.080        # m, plate edge facing the airflow
-BRAKE_MAX_EXT = 0.040            # m, how far each plate sticks out of the body at 100 %
+# ---------- Airbrakes (team CAD "MSRT Airbrake v2") ----------
+# 3 curved flaps (ring sectors, ~90 deg of arc) lie flat in the airframe and slide straight out through
+# slots in the tube wall. A cam plate with 3 spiral slots, turned by the servo, pushes them via pins.
+# Travel is linear in cam angle, so brake % = servo % = travel %.
+BRAKE_PLATES = 3
+BRAKE_ARC = math.radians(90)     # arc each flap covers
+BRAKE_MAX_EXT = 0.020            # m, how far each flap sticks out of the body at 100 % (from the CAD)
 BRAKE_CD = 1.2                   # flat plate across the flow
-BRAKE_SERVO_DEG = 180.0          # servo (spiral) rotation from closed to fully out
+BRAKE_SERVO_DEG = 100.0          # cam rotation from closed to fully out (from the CAD)
 BRAKE_TRAVEL_S = 0.4             # s, closed -> fully out
-BRAKE_AREA = BRAKE_PLATES * BRAKE_PLATE_WIDTH * BRAKE_MAX_EXT   # exposed area grows linearly with travel
+BRAKE_PLATE_WIDTH = DIAM / 2 * BRAKE_ARC   # m, flap width where it leaves the tube (arc length)
+
+
+def flap_area(brake):
+    """Exposed area of one flap (ring sector between the tube wall and the flap edge), m2."""
+    r = DIAM / 2
+    return BRAKE_ARC / 2 * ((r + brake * BRAKE_MAX_EXT) ** 2 - r * r)
+
+
+BRAKE_AREA = BRAKE_PLATES * flap_area(1.0)
 PLATE_LEN = 2 * BRAKE_MAX_EXT    # m, half of each plate always stays inside its guide
 CAM_VOL = 30e-6                  # m3 of material in the spiral cam (housing is fixed, inside DRY_MASS)
 STRESS_KT = 2.0                  # stress concentration where the plate leaves the body wall
@@ -41,7 +51,8 @@ MATERIALS = {
     "Aluminium 6061-T6": dict(rho=2700, strength=240, t=2.0, note="machined, strong, mid weight"),
     "PLA (3D printed)": dict(rho=1240, strength=25, t=2.5, note="light and cheap, weak across print layers"),
     "Carbon fibre plate": dict(rho=1550, strength=450, t=1.5, note="light and very strong, expensive"),
-    "Steel S235 sheet": dict(rho=7850, strength=235, t=1.0, note="heavy thin sheet, bends at high speed"),
+    "Steel S235 sheet": dict(rho=7850, strength=235, t=1.0, note="heavy thin sheet"),
+    "PLA thin (1 mm)": dict(rho=1240, strength=25, t=1.0, note="printed thin to save weight, breaks at high speed"),
 }
 DEFAULT_MATERIAL = "Aluminium 6061-T6"
 
@@ -56,10 +67,11 @@ def module_mass(material):
 
 
 def plate_stress(q, brake, material):
-    """Bending stress (MPa) at the plate root. The part sticking out (ext) carries pressure q*Cd and
-    is a cantilever from the body wall: M = F*ext/2, sigma = 6M/(w t^2) = 3 q Cd ext^2 / t^2."""
+    """Bending stress (MPa) at the flap root. The part sticking out (ext) carries F = q*Cd*area and is a
+    cantilever from the tube wall: M = F*ext/2, sigma = 6M/(w t^2), w = flap width at the wall."""
     ext, t = brake * BRAKE_MAX_EXT, MATERIALS[material]["t"] / 1000
-    return STRESS_KT * 3 * q * BRAKE_CD * ext**2 / t**2 / 1e6
+    M = q * BRAKE_CD * flap_area(brake) * ext / 2
+    return STRESS_KT * 6 * M / (BRAKE_PLATE_WIDTH * t**2) / 1e6
 
 
 # ---------- Mission / site ----------
@@ -117,7 +129,7 @@ def _step(st, brake, dt, extra=0.0):
         dx, dz = dx / n, dz / n
     cd = _cd(V / mach_a) + (0.0 if F > 0 else CD_COAST_EXTRA)
     q = 0.5 * rho * V * V
-    D = q * (cd * AREA + BRAKE_CD * BRAKE_AREA * brake)
+    D = q * (cd * AREA + BRAKE_CD * BRAKE_PLATES * flap_area(brake))
     ux, uz = (rx / V, rz / V) if V > 1e-6 else (0.0, 0.0)
     ax, az = (F * dx - D * ux) / m, (F * dz - D * uz) / m - G
     if on_rail:

@@ -60,19 +60,23 @@ def test_closed_brakes_carry_no_stress():
 
 
 def test_weak_plates_tear_off_and_rocket_climbs_higher():
-    pla = rs.simulate(700.0, 1.0, "PLA (3D printed)")
+    pla = rs.simulate(700.0, 1.0, "PLA thin (1 mm)")
     alu = rs.simulate(700.0, 1.0, "Aluminium 6061-T6")
     assert alu["fail"] is None and pla["fail"] is not None
     f = pla["fail"]
     assert f["stress"] > f["strength"] and f["t"] > rs.BURN
     assert all(b == 0 for t, b in zip(pla["t"], pla["brake"]) if t > f["t"] + 0.01)
-    rs.MATERIALS["PLA unbreakable"] = dict(rs.MATERIALS["PLA (3D printed)"], strength=1e9)
+    rs.MATERIALS["PLA unbreakable"] = dict(rs.MATERIALS["PLA thin (1 mm)"], strength=1e9)
     try:
         held = rs.simulate(700.0, 1.0, "PLA unbreakable")
     finally:
         del rs.MATERIALS["PLA unbreakable"]
-    assert held["fail"] is None and pla["apogee"] > held["apogee"] + 300
+    assert held["fail"] is None and pla["apogee"] > held["apogee"] + 100
 
 
-def test_gentle_opening_keeps_pla_intact():
-    assert rs.simulate(1500.0, 0.4, "PLA (3D printed)")["fail"] is None
+def test_gentle_opening_keeps_thin_pla_intact():
+    assert rs.simulate(1500.0, 0.4, "PLA thin (1 mm)")["fail"] is None
+
+
+def test_real_flaps_too_stiff_to_break_in_normal_pla():
+    assert rs.simulate(700.0, 1.0, "PLA (3D printed)")["fail"] is None

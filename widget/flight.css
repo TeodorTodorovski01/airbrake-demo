@@ -7,7 +7,7 @@
 .ab-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 12px; flex-wrap: wrap; }
 .ab-left { display: flex; align-items: center; gap: 14px; }
 .ab-logo { height: 46px; width: auto; border-radius: 6px; }
-.ab-slogan { color: #ffd200; font-weight: 700; font-size: 14px; letter-spacing: 0.04em; margin-top: 2px; }
+.ab-slogan { color: #ff2a3d; text-shadow: 0 0 1px #000, 0 1px 2px #000; font-weight: 700; font-size: 14px; letter-spacing: 0.04em; margin-top: 2px; }
 .ab-phase { font-size: 26px; font-weight: 800; letter-spacing: 0.06em; transition: color 0.3s; }
 .ab-right { display: flex; gap: 14px; align-items: center; }
 .ab-clock { font: 700 26px ui-monospace, "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; min-width: 130px; text-align: right; }

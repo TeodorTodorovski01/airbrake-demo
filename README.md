@@ -46,7 +46,7 @@ Tested so far:
 ## Default numbers (change them in `rocket_sim.py`)
 - **Rocket:** 102 mm diameter, 20.2 kg at liftoff, Cesaroni M1670 motor.
 - **Without airbrakes:** apogee 3,258 m, which is 210 m over the 3,048 m target.
-- **Airbrakes:** 4 plates, 80 mm wide, that slide straight out of the body up to 40 mm, like CDs. A spiral cam turned 180° by the servo pushes them. Cd 1.2, 0.4 s full travel. They may open only after motor burnout, as in competition rules.
+- **Airbrakes (team CAD, MSRT Airbrake v2):** 3 curved flaps, each covering about 90° of the tube, that lie flat and slide straight out through slots in the wall, up to 20 mm. A cam plate with 3 spiral slots, turned 100° by the servo, pushes them via pins. Cd 1.2, 0.4 s full travel. They may open only after motor burnout, as competition rules require.
 - **Example settings:**
   - Open at 1,500 m to 30 % → 3,019 m.
   - Open at 1,500 m to 40 % → 2,957 m.
@@ -56,14 +56,17 @@ Tested so far:
 Guests pick the material of the plates and spiral cam. It changes the rocket's mass, and with it speed, acceleration and altitude. Stability is assumed the same for every material.
 Plates break when the bending stress at their root, `σ = 2 × 3·q·Cd·ext² / t²`, passes the material's strength. When that happens the plates tear off: no more brake drag and a lighter rocket. The rocket wobbles (shown as unstable) and flies higher than planned.
 
-| Material | Plates + cam | Apogee, no brakes | Widest safe opening right after burnout |
+| Material | Flaps + cam | Apogee, no brakes | Widest safe opening right after burnout |
 |---|---|---|---|
-| Aluminium 6061-T6 | 219 g | 3,258 m | 100 % |
-| PLA (3D printed) | 117 g | 3,281 m | 64 % |
-| Carbon fibre plate | 106 g | 3,283 m | 100 % |
-| Steel S235 sheet (1 mm) | 436 g | 3,210 m | 79 % |
+| Aluminium 6061-T6 (2 mm) | 133 g | 3,277 m | 100 % |
+| PLA, 3D printed (2.5 mm) | 67 g | 3,292 m | 100 % |
+| Carbon fibre plate (1.5 mm) | 69 g | 3,291 m | 100 % |
+| Steel S235 sheet (1 mm) | 311 g | 3,238 m | 100 % |
+| PLA thin (1 mm) | 49 g | 3,296 m | 48 % |
+
+The real flaps stick out only 20 mm, so normal-thickness flaps are strong enough. Only flaps printed thin (1 mm) can break.
 
 ## Branding
 - Team name: `TEAM` in `app.py`. Colors: `theme.css`, `widget/flight.css`.
-- Sponsor band on the rocket: `BRAND` and `SLOGAN` in `app.py`.
-- Official logo file: `assets/brand_logo.png`. Use only official files you have permission to use (see `assets/README.md`).
+- Sponsor slogan: `SLOGAN` in `app.py`. It runs along the white body tube and sits under the phase banner.
+- Sponsor logo: `assets/brand_logo.png`. It is drawn on both side fins and in the header, and it is fitted to the fin shape automatically. Use only official files you have permission to use (see `assets/README.md`).
